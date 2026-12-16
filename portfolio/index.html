@@ -216,6 +216,84 @@
               </span>
             </div>
           </a>
+
+          <!-- Compression & benchmark de modèles -->
+          <a href="https://github.com/waledroid/IsiDetector" target="_blank" rel="noopener"
+            class="panel group relative overflow-hidden flex flex-col" data-reveal data-delay="1">
+            <div class="overflow-hidden rounded-t-[26px] aspect-[16/10] relative bg-ink grid-bg">
+              <span class="absolute top-3 left-3 chip bg-ink/70 backdrop-blur"><span class="w-1.5 h-1.5 rounded-full bg-accent inline-block"></span>MLOPS</span>
+              <span class="absolute top-3 right-3 chip bg-ink/70 backdrop-blur">FP16 / INT8</span>
+              <div class="absolute inset-x-5 top-[34%] flex items-center justify-between gap-1.5 font-mono text-[0.58rem]">
+                <span class="border border-line bg-white/5 rounded px-2 py-1 text-mist">FP32</span>
+                <span class="text-accent">⟶</span>
+                <span class="border border-accent/60 bg-accent/10 rounded px-2 py-1 text-accent">FP16 · ~½</span>
+                <span class="text-accent">⟶</span>
+                <span class="border border-emerald/60 bg-emerald/10 rounded px-2 py-1 text-emerald">INT8 · ~¼</span>
+              </div>
+              <div class="absolute inset-x-5 top-[60%] font-mono text-[0.58rem] text-muted leading-relaxed">
+                bench : médiane · p95 · FPS · validation IoU ≥ 0.5
+              </div>
+              <span class="absolute bottom-3 left-3 font-mono text-[0.56rem] tracking-widest text-muted">ONNXSIM · OPENVINO IR</span>
+              <span class="absolute bottom-3 right-3 font-mono text-[0.56rem] tracking-widest text-emerald">GOOD ≥ 97 %</span>
+            </div>
+            <div class="p-8 flex flex-col flex-1">
+              <p class="font-mono text-xs uppercase tracking-widest text-accent">ONNX Runtime · INT8 QDQ · OpenVINO</p>
+              <h3 class="font-display text-2xl font-semibold mt-3">Compression &amp; benchmark</h3>
+              <p class="text-muted text-sm leading-relaxed mt-3 flex-1">
+                Outil TUI &amp; CLI de conversion FP16, quantification INT8 par canal, export OpenVINO IR
+                et validation d'accuracy face à FP32.
+              </p>
+              <span class="link-u w-fit mt-5 font-mono text-sm text-accent inline-flex items-center gap-2">
+                <i class="fa-brands fa-github" aria-hidden="true"></i> Voir le dépôt
+              </span>
+            </div>
+          </a>
+
+          <!-- ROSBot Harmony -->
+          <a href="https://git.new/XptbXPB" target="_blank" rel="noopener"
+            class="panel group relative overflow-hidden flex flex-col" data-reveal data-delay="2">
+            <div class="overflow-hidden rounded-t-[26px] aspect-[16/10] relative">
+              <img src="assets/img/ti.jpg"
+                alt="Matériel robotique et systèmes embarqués du projet ROSBot Harmony"
+                loading="lazy"
+                class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition duration-700 scale-105 group-hover:scale-100" />
+              <span class="absolute top-3 left-3 chip bg-ink/70 backdrop-blur"><span class="w-1.5 h-1.5 rounded-full bg-emerald inline-block"></span>ROBOTIQUE</span>
+            </div>
+            <div class="p-8 flex flex-col flex-1">
+              <p class="font-mono text-xs uppercase tracking-widest text-accent">Python · ROS · PyTorch</p>
+              <h3 class="font-display text-2xl font-semibold mt-3">ROSBot Harmony</h3>
+              <p class="text-muted text-sm leading-relaxed mt-3 flex-1">
+                Système autonome de communication inter-robots coordonnant plusieurs agents pour des
+                tâches partagées en temps réel.
+              </p>
+              <span class="link-u w-fit mt-5 font-mono text-sm text-accent inline-flex items-center gap-2">
+                <i class="fa-brands fa-github" aria-hidden="true"></i> Voir le dépôt
+              </span>
+            </div>
+          </a>
+
+          <!-- Tri des déchets en temps réel -->
+          <a href="https://git.new/s5dJOD9" target="_blank" rel="noopener"
+            class="panel group relative overflow-hidden flex flex-col" data-reveal data-delay="3">
+            <div class="overflow-hidden rounded-t-[26px] aspect-[16/10] relative">
+              <img src="assets/img/ai.png"
+                alt="Segmentation par vision par ordinateur pour le tri des déchets en temps réel"
+                loading="lazy"
+                class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition duration-700 scale-105 group-hover:scale-100" />
+              <span class="absolute top-3 left-3 chip bg-ink/70 backdrop-blur"><span class="w-1.5 h-1.5 rounded-full bg-accent inline-block"></span>IA / VISION</span>
+            </div>
+            <div class="p-8 flex flex-col flex-1">
+              <p class="font-mono text-xs uppercase tracking-widest text-accent">PyTorch · TensorRT · OpenMMLab</p>
+              <h3 class="font-display text-2xl font-semibold mt-3">Tri des déchets en temps réel</h3>
+              <p class="text-muted text-sm leading-relaxed mt-3 flex-1">
+                Amélioration de la précision de segmentation par compression de modèles pour une
+                détection fiable et rapide sur flux vidéo.
+              </p>
+              <span class="link-u w-fit mt-5 font-mono text-sm text-accent inline-flex items-center gap-2">
+                <i class="fa-brands fa-github" aria-hidden="true"></i> Voir le dépôt
+              </span>
+            </div>
+          </a>
         </div>
       </div>
     </section>
