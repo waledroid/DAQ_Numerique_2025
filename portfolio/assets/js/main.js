@@ -196,14 +196,8 @@
     });
   }
 
-  /* ---------- Mouse-following subtle green glow (all pages except home) ---------- */
+  /* ---------- Mouse-following subtle green glow (site-wide) ---------- */
   function initAmbientGlow() {
-    var isHome =
-      current === 'index.html' ||
-      current === 'index' ||
-      Boolean(document.querySelector('script[src*="story-scene.js"]'));
-    if (isHome) return;
-
     document.body.classList.add('has-cursor-glow');
 
     var wrap = document.createElement('div');

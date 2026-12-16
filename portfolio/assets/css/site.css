@@ -43,7 +43,7 @@ body::before {
     radial-gradient(ellipse at 50% -20%, rgba(163,230,53,0.05), transparent 60%),
     radial-gradient(ellipse at 100% 120%, rgba(163,230,53,0.03), transparent 55%);
 }
-/* Subpages use the mouse-following dark emerald glow instead of the static blobs */
+/* Site-wide mouse-following dark emerald glow replaces the static blobs */
 body.has-cursor-glow::before { opacity: 0; }
 #ambient-glow {
   position: fixed;
