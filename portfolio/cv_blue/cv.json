@@ -42,6 +42,16 @@
             ]
           },
           {
+            "role": "Valet de chambre",
+            "company": "Hôtel Campanile & Première Classe",
+            "location": "Beaune (21)",
+            "dates": "Sept. 2026 – Oct. 2026",
+            "points": [
+              "Nettoyage et remise en état des chambres et espaces communs",
+              "Gestion du linge, réapprovisionnement des produits d’accueil et contrôle de la propreté"
+            ]
+          },
+          {
             "role": "Réceptionniste de Nuit",
             "company": "Hôtel Ibis Budget",
             "location": "Beaune (21) · CDD",
@@ -50,16 +60,6 @@
               "Accueil des clients et gestion des demandes ainsi que des situations imprévues avec calme et réactivité",
               "Encaissement et suivi des opérations de réception",
               "Travail en autonomie de nuit tout en respectant les procédures et les standards de qualité de l'établissement"
-            ]
-          },
-          {
-            "role": "Valet de chambre",
-            "company": "Hôtel Campanile & Première Classe",
-            "location": "Beaune (21)",
-            "dates": "Sept. 2026 – Oct. 2026",
-            "points": [
-              "Nettoyage et remise en état des chambres et espaces communs",
-              "Gestion du linge, réapprovisionnement des produits d’accueil et contrôle de la propreté"
             ]
           }
         ],
@@ -91,7 +91,6 @@
           {
             "category": "Hygiène & sécurité",
             "items": [
-              "Procédures HACCP",
               "Hygiène alimentaire",
               "Nettoyage & désinfection",
               "Standards qualité",
@@ -189,6 +188,16 @@
             ]
           },
           {
+            "role": "Room Attendant",
+            "company": "Hôtel Campanile & Première Classe",
+            "location": "Beaune (21)",
+            "dates": "Sept. 2026 – Oct. 2026",
+            "points": [
+              "Cleaning and preparing guest rooms and common areas",
+              "Linen management, restocking guest amenities and cleanliness checks"
+            ]
+          },
+          {
             "role": "Night Receptionist",
             "company": "Hôtel Ibis Budget",
             "location": "Beaune (21), France · Fixed-term",
@@ -197,16 +206,6 @@
               "Guest reception and handling of requests and unexpected situations with calm and responsiveness",
               "Payments and front-desk operations follow-up",
               "Autonomous night work while upholding the hotel's procedures and quality standards"
-            ]
-          },
-          {
-            "role": "Room Attendant",
-            "company": "Hôtel Campanile & Première Classe",
-            "location": "Beaune (21)",
-            "dates": "Sept. 2026 – Oct. 2026",
-            "points": [
-              "Cleaning and preparing guest rooms and common areas",
-              "Linen management, restocking guest amenities and cleanliness checks"
             ]
           }
         ],
@@ -238,7 +237,6 @@
           {
             "category": "Hygiene & Safety",
             "items": [
-              "HACCP procedures",
               "Food hygiene",
               "Cleaning & sanitising",
               "Quality standards",
