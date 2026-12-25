@@ -2,20 +2,25 @@
    EDGE VISION — Vision Lab engine (lab.html)
    Loaded as <script type="module"> with the three importmap.
    Auto-inits ONLY the parts whose target elements exist:
-     (A) #lab-stage      → Three.js point-cloud / particle scene
+     (A) #lab-stage      → Photorealistic 3D Optical Metrology & LiDAR Scan Stage
      (B) [data-detect]   → 2D detection bounding-box overlay demo
      (C) #lab-webcam-btn → optional webcam getUserMedia detection
    Robust by design: try/catch no-op, resize, dpr cap 2,
    IntersectionObserver pause, prefers-reduced-motion static.
    ============================================================ */
 import * as THREE from 'three';
+import {
+  createStudioEnvironment,
+  getAnodizedMetalMaps,
+  getBrushedMetalMaps,
+  getSoftGlowTexture,
+} from './pbr-studio.js';
 
 /* ---------- Shared helpers / tokens ---------- */
 const VOLT = 0xa3e635;
 const EMERALD = 0x34d399;
 const ACCENT_CSS = '#A3E635';
 const VOLT_CSS = '#A3E635';
-const EMERALD_CSS = '#34D399';
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const LABELS = [
@@ -27,14 +32,14 @@ const LABELS = [
 function rnd(a, b) { return a + Math.random() * (b - a); }
 
 /* ============================================================
-   (A) Three.js point-cloud scene → #lab-stage
+   (A) Photorealistic 3D Optical Metrology & LiDAR Scan Stage → #lab-stage
+   Retains exact container, camera framing (z=7), and mouse parallax.
    ============================================================ */
 function initStage() {
   const host = document.getElementById('lab-stage');
   if (!host) return;
 
   try {
-    // WebGL capability probe
     const probe = document.createElement('canvas');
     const gl = probe.getContext('webgl') || probe.getContext('experimental-webgl');
     if (!gl) throw new Error('WebGL indisponible');
@@ -42,6 +47,9 @@ function initStage() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
 
     const w0 = host.clientWidth || 600;
     const h0 = host.clientHeight || 420;
@@ -49,63 +57,123 @@ function initStage() {
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    Array.from(host.children).forEach((child) => {
+      child.style.display = 'none';
+    });
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
+    scene.environment = createStudioEnvironment(renderer);
+
     const camera = new THREE.PerspectiveCamera(52, w0 / h0, 0.1, 100);
     camera.position.set(0, 0, 7);
 
-    // Build a torus-knot point cloud (tinted volt→emerald along the form)
-    const COUNT = Math.min(9000, Math.max(2600, Math.floor((w0 * h0) / 70)));
-    const src = new THREE.TorusKnotGeometry(2.1, 0.62, 320, 32, 2, 3);
-    const srcPos = src.attributes.position;
+    // Photographic 3-point + rim lighting for the physical scanned artifact
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0a0d12, 0.75));
+    const key = new THREE.DirectionalLight(0xfffaf2, 2.2);
+    key.position.set(5, 7, 6);
+    scene.add(key);
+    const rim = new THREE.PointLight(VOLT, 3.2, 18, 1.5);
+    rim.position.set(-4.5, 3, -3.5);
+    scene.add(rim);
+    const fill = new THREE.PointLight(0x38bdf8, 1.8, 16, 1.5);
+    fill.position.set(4.5, -2.5, 4);
+    scene.add(fill);
+
+    const rig = new THREE.Group();
+    scene.add(rig);
+
+    // 1. Physical Precision-Machined Dark Titanium & Optical Iridescent TorusKnot Core
+    const anodized = getAnodizedMetalMaps();
+    const brushed = getBrushedMetalMaps();
+    const srcGeo = new THREE.TorusKnotGeometry(1.95, 0.56, 260, 40, 2, 3);
+
+    const artifactMat = new THREE.MeshPhysicalMaterial({
+      color: 0x11161e,
+      metalness: 0.90,
+      roughness: 0.24,
+      roughnessMap: anodized.roughnessMap,
+      bumpMap: anodized.bumpMap,
+      bumpScale: 0.006,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+      iridescence: 0.65,
+      iridescenceIOR: 1.42,
+      iridescenceThicknessRange: [200, 440],
+    });
+    const artifactMesh = new THREE.Mesh(srcGeo, artifactMat);
+    rig.add(artifactMesh);
+
+    // 2. High-Density Volumetric LiDAR Point Cloud Sampling the Artifact Surface
+    const COUNT = Math.min(7200, Math.max(2600, Math.floor((w0 * h0) / 80)));
+    const srcPos = srcGeo.attributes.position;
+    const srcNorm = srcGeo.attributes.normal;
     const total = srcPos.count;
 
     const positions = new Float32Array(COUNT * 3);
     const colors = new Float32Array(COUNT * 3);
-    const seeds = new Float32Array(COUNT); // per-point jitter phase
+    const seeds = new Float32Array(COUNT);
     const cVolt = new THREE.Color(VOLT);
     const cEmer = new THREE.Color(EMERALD);
     const tmp = new THREE.Color();
 
     for (let i = 0; i < COUNT; i++) {
-      const idx = (Math.floor(Math.random() * total)) * 3;
-      positions[i * 3] = srcPos.array[idx];
-      positions[i * 3 + 1] = srcPos.array[idx + 1];
-      positions[i * 3 + 2] = srcPos.array[idx + 2];
-      const t = (positions[i * 3 + 1] + 3) / 6; // vertical gradient
+      const idx = Math.floor(Math.random() * total) * 3;
+      // Offset points slightly outward along surface normal for clean LiDAR hover shell
+      const lift = 0.055 + Math.random() * 0.045;
+      positions[i * 3] = srcPos.array[idx] + srcNorm.array[idx] * lift;
+      positions[i * 3 + 1] = srcPos.array[idx + 1] + srcNorm.array[idx + 1] * lift;
+      positions[i * 3 + 2] = srcPos.array[idx + 2] + srcNorm.array[idx + 2] * lift;
+
+      const t = (positions[i * 3 + 1] + 2.8) / 5.6;
       tmp.copy(cVolt).lerp(cEmer, Math.min(1, Math.max(0, t)));
-      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+      colors[i * 3] = tmp.r;
+      colors[i * 3 + 1] = tmp.g;
+      colors[i * 3 + 2] = tmp.b;
       seeds[i] = Math.random() * Math.PI * 2;
     }
-    src.dispose();
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const basePos = positions.slice(0);
 
-    // Soft round sprite so points read as a glowing point-cloud
-    const sprite = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
-      const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.35, 'rgba(255,255,255,0.65)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    })();
-
     const mat = new THREE.PointsMaterial({
-      size: 0.06, map: sprite, vertexColors: true,
-      transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, opacity: 0.8,
+      size: 0.058,
+      map: getSoftGlowTexture(),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.78,
     });
     const points = new THREE.Points(geo, mat);
-    scene.add(points);
+    rig.add(points);
+
+    // 3. Precision Machined Metrology Calibration Gimbal Ring & Laser Scan Ring
+    const outerGimbal = new THREE.Mesh(
+      new THREE.TorusGeometry(3.25, 0.025, 16, 96),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x8d99a8,
+        metalness: 0.94,
+        roughness: 0.22,
+        bumpMap: brushed.bumpMap,
+        bumpScale: 0.004,
+      })
+    );
+    outerGimbal.rotation.x = Math.PI / 2.25;
+    scene.add(outerGimbal);
+
+    const scanRingMat = new THREE.MeshBasicMaterial({
+      color: VOLT,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const scanRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.014, 12, 96), scanRingMat);
+    scanRing.rotation.x = Math.PI / 2;
+    scene.add(scanRing);
 
     // Cursor parallax target (eased)
     let targetX = 0, targetY = 0, curX = 0, curY = 0;
@@ -117,7 +185,6 @@ function initStage() {
     host.addEventListener('mousemove', onMove, { passive: true });
     host.addEventListener('mouseleave', () => { targetX = 0; targetY = 0; });
 
-    // Resize
     function resize() {
       const w = host.clientWidth || w0;
       const h = host.clientHeight || h0;
@@ -129,7 +196,6 @@ function initStage() {
     const ro = ('ResizeObserver' in window) ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(host); else window.addEventListener('resize', resize);
 
-    // IntersectionObserver pause
     let visible = true;
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { threshold: 0.05 })
@@ -138,14 +204,13 @@ function initStage() {
 
     const posAttr = geo.attributes.position;
     const clock = new THREE.Clock();
-    let raf = 0;
 
     function renderOnce() {
       curX += (targetX - curX) * 0.06;
       curY += (targetY - curY) * 0.06;
-      points.rotation.y += 0.0016;
-      points.rotation.x = curY * 0.35;
-      points.rotation.z = curX * 0.12;
+      rig.rotation.y += 0.0022;
+      rig.rotation.x = curY * 0.35;
+      rig.rotation.z = curX * 0.12;
       camera.position.x = curX * 0.8;
       camera.position.y = -curY * 0.6;
       camera.lookAt(scene.position);
@@ -153,25 +218,35 @@ function initStage() {
     }
 
     function frame() {
-      raf = requestAnimationFrame(frame);
+      requestAnimationFrame(frame);
       if (!visible) return;
       const t = clock.getElapsedTime();
-      // gentle breathing ripple on each point
+
+      // Structured-light laser scan sweep along Y axis
+      const sweepY = Math.sin(t * 0.85) * 2.15;
+      scanRing.position.y = sweepY;
+      scanRingMat.opacity = 0.35 + 0.3 * Math.cos(t * 1.7);
+      outerGimbal.rotation.z = t * 0.08;
+
+      // Subtle breathing depth ripple on LiDAR points, heightened near laser scan plane
       const arr = posAttr.array;
       for (let i = 0; i < COUNT; i++) {
         const k = i * 3;
         const s = seeds[i];
-        const amp = 0.05 + 0.05 * Math.sin(t * 0.6 + s);
+        const dy = Math.abs(basePos[k + 1] - sweepY);
+        const scanBoost = dy < 0.45 ? (1 - dy / 0.45) * 0.075 : 0;
+        const amp = 0.025 + scanBoost + 0.02 * Math.sin(t * 0.7 + s);
         arr[k] = basePos[k] + Math.sin(t * 0.9 + s) * amp * (0.4 + Math.abs(curX));
         arr[k + 1] = basePos[k + 1] + Math.cos(t * 0.8 + s) * amp;
         arr[k + 2] = basePos[k + 2] + Math.sin(t * 1.1 + s) * amp;
       }
       posAttr.needsUpdate = true;
-      points.rotation.y += 0.0016;
+
+      rig.rotation.y += 0.0022;
       curX += (targetX - curX) * 0.06;
       curY += (targetY - curY) * 0.06;
-      points.rotation.x = curY * 0.35;
-      points.rotation.z = curX * 0.12;
+      rig.rotation.x = curY * 0.35;
+      rig.rotation.z = curX * 0.12;
       camera.position.x = curX * 0.8;
       camera.position.y = -curY * 0.6;
       camera.lookAt(scene.position);
@@ -179,14 +254,12 @@ function initStage() {
     }
 
     if (REDUCED) {
-      // Static, no animation loop — render a single frame.
       resize();
       renderOnce();
     } else {
       frame();
     }
   } catch (err) {
-    // Graceful no-op: leave any HTML fallback (panel + scanline) in place.
     try { console.warn('[lab] scene 3D désactivée:', err && err.message); } catch (e) {}
   }
 }
@@ -217,7 +290,6 @@ function makeBoxes(n) {
 }
 
 function attachOverlay(el) {
-  // Container that positions the canvas exactly over the media.
   const host = (el.tagName === 'IMG') ? el.parentElement || el : el;
   const cs = getComputedStyle(host);
   if (cs.position === 'static') host.style.position = 'relative';
@@ -244,7 +316,7 @@ function attachOverlay(el) {
   if (ro) ro.observe(host); else window.addEventListener('resize', size);
 
   let boxes = makeBoxes(3);
-  let scan = 0, raf = 0, visible = true;
+  let scan = 0, visible = true;
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { threshold: 0.05 })
@@ -253,20 +325,17 @@ function attachOverlay(el) {
 
   function drawBox(b) {
     const x = b.x * W, y = b.y * H, w = b.w * W, h = b.h * H;
-    // glass tint fill (subtle accent wash, softly blurred like frosted glass)
     ctx.save();
     ctx.filter = 'blur(2px)';
     ctx.fillStyle = 'rgba(163,230,53,0.10)';
     ctx.fillRect(x, y, w, h);
     ctx.restore();
-    // box — 1px accent border
     ctx.strokeStyle = ACCENT_CSS;
     ctx.lineWidth = 1;
     ctx.shadowColor = 'rgba(163,230,53,0.5)';
     ctx.shadowBlur = 6;
     ctx.strokeRect(x, y, w, h);
     ctx.shadowBlur = 0;
-    // corner ticks (HUD feel)
     const c = 10;
     ctx.strokeStyle = VOLT_CSS;
     ctx.lineWidth = 1.5;
@@ -274,7 +343,6 @@ function attachOverlay(el) {
     ctx.moveTo(x, y + c); ctx.lineTo(x, y); ctx.lineTo(x + c, y);
     ctx.moveTo(x + w - c, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - c);
     ctx.stroke();
-    // label
     const text = b.label + ' ' + b.conf.toFixed(2);
     ctx.font = '11px "JetBrains Mono", monospace';
     const tw = ctx.measureText(text).width + 12;
@@ -285,11 +353,10 @@ function attachOverlay(el) {
   }
 
   function tick() {
-    raf = requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
     if (!visible || W === 0) return;
     ctx.clearRect(0, 0, W, H);
 
-    // scanline
     scan += REDUCED ? 0 : 0.006;
     if (scan > 1) scan = 0;
     const sy = scan * H;
@@ -303,7 +370,6 @@ function attachOverlay(el) {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
 
-    // move + draw boxes, recycle expired ones
     for (let i = boxes.length - 1; i >= 0; i--) {
       const b = boxes[i];
       if (!REDUCED) {
@@ -319,7 +385,6 @@ function attachOverlay(el) {
       boxes.push(makeBoxes(1)[0]);
     }
 
-    // telemetry corner
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.fillStyle = 'rgba(163,230,53,0.85)';
     ctx.fillText('EDGE-VISION · ' + boxes.length + ' obj · ' + (REDUCED ? 'static' : 'live'), 8, H - 8);
@@ -483,13 +548,9 @@ function initWebcam() {
     if (active) stop(); else start();
   });
   window.addEventListener('pagehide', stop);
-  // Expose for the page to trigger programmatically if desired.
   window.labWebcam = { start, stop };
 }
 
-/* ============================================================
-   Boot — auto-init only the parts whose targets exist.
-   ============================================================ */
 function boot() {
   initStage();
   initDetectOverlays();

@@ -1,34 +1,40 @@
 /* ============================================================
    EDGE VISION — izifill / IziFiller immersive case study (izifill-scene.js)
-   A continuous, cinematic WebGL stage scrubbed by page scroll
-   following the exact split-screen architecture & visual language
-   of story-scene.js (3D anchored on the left, cards on the right,
-   reversible video-scrub feel):
-     0. HERO        — Paper Application Form on Clipboard + izifill MV3 Badge
-     1. DÉTECTER    — Paper Form Scanned by Laser + FR/EN Profile Matcher
-     2. REMPLIR     — Detailed Paper Application Form with 2-Col / 1-Col
-                      Input Boxes & Green/Orange/Red Confidence Fill
-     3. APPRENDRE   — Central 3D Database Icon (Stacked Cylinders) +
-                      Decision Action Flow ("Enregistrer Q→R ? → ✔ OUI")
-     4. SUIVRE      — Multi-Step Paper Form Stack → Application Tracker Sheet
+   Photorealistic studio-lit WebGL stage scrubbed by page scroll
+   (exact split-screen positions at x = -1.45 preserved):
+     0. HERO        — Tactile Paper Application Form on Anodized Clipboard
+     1. DÉTECTER    — Optical Laser Scanner Bar + FR/EN Profile Card & Fiber Arcs
+     2. REMPLIR     — Tactile Paper Form with 3D Confidence Highlight Frames
+     3. APPRENDRE   — Faceted Crystal Decision Node → Machined 3D Storage Array
+     4. SUIVRE      — Glass Milestone Rail + Tactile Application Tracker Sheet
    ============================================================ */
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {
+  TOKENS,
+  configurePhotorealRenderer,
+  createStudioEnvironment,
+  addStudioLighting,
+  getSoftGlowTexture,
+  getAnodizedMetalMaps,
+  getBrushedMetalMaps,
+  getPaperFiberBumpTexture,
+  makeTextSprite,
+  buildContactShadow,
+} from './pbr-studio.js';
 
-/* ---------- Brand Tokens ------------------------------------- */
-const ACCENT = 0xa3e635;      // site --accent (volt-lime)
-const ACCENT_HEX = '#A3E635';
-const EMERALD = 0x34d399;     // high confidence (filled)
-const EMERALD_HEX = '#34D399';
-const AMBER = 0xf59e0b;       // uncertain confidence (inferred)
-const AMBER_HEX = '#F59E0B';
-const ROSE = 0xf43f5e;        // unknown field (manual / learn)
-const ROSE_HEX = '#F43F5E';
-const CYAN = 0x38bdf8;
-const CYAN_HEX = '#38BDF8';
-const FOG_COLOR = 0x050607;
+const {
+  ACCENT,
+  ACCENT_HEX,
+  EMERALD,
+  EMERALD_HEX,
+  AMBER,
+  ROSE,
+  ROSE_HEX,
+  CYAN,
+  FOG_COLOR,
+} = TOKENS;
 
 /* Card reveal windows over scroll progress (disjoint 5 chapters). */
 const CARD_WINDOWS = [
@@ -41,7 +47,6 @@ const CARD_WINDOWS = [
 const CARD_FADE = 0.04;
 const CARD_RISE = 24;
 
-/* ---------- Math Helpers ------------------------------------- */
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 function smoothstep(edge0, edge1, x) {
   if (edge0 === edge1) return x < edge0 ? 0 : 1;
@@ -79,103 +84,36 @@ function init() {
 
   let width = container.clientWidth || window.innerWidth || 1;
   let height = container.clientHeight || window.innerHeight || 1;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height);
-  if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.domElement.style.display = 'block';
-  renderer.domElement.style.width = '100%';
-  renderer.domElement.style.height = '100%';
-  renderer.domElement.setAttribute('aria-hidden', 'true');
+  configurePhotorealRenderer(renderer, width, height);
   container.appendChild(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.038);
+  const STAGE_X = -1.45;
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
-  pmrem.dispose();
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.032);
+  scene.environment = createStudioEnvironment(renderer);
 
   const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
   camera.position.set(0, 1.8, 8.2);
   camera.lookAt(0, 0, 0);
   scene.add(camera);
 
-  // Studio Lighting
-  scene.add(new THREE.AmbientLight(0x22262e, 1.55));
-  const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.9);
-  keyLight.position.set(5, 8, 7);
-  scene.add(keyLight);
+  addStudioLighting(scene, STAGE_X);
 
-  const rimLight = new THREE.PointLight(ACCENT, 1.3, 35);
-  rimLight.position.set(-5, 3.5, 4);
-  scene.add(rimLight);
-
-  const fillCyan = new THREE.PointLight(CYAN, 0.85, 25);
-  fillCyan.position.set(4, -1, 3);
-  scene.add(fillCyan);
+  const softGlowTexture = getSoftGlowTexture();
+  const anodized = getAnodizedMetalMaps();
+  const brushed = getBrushedMetalMaps();
+  const paperBump = getPaperFiberBumpTexture();
 
   /* ==========================================================
-     CANVAS TEXTURE HELPERS (HUD Sprites & Paper Form Textures)
+     PAPER FORM & TRACKER TEXTURE GENERATORS
      ========================================================== */
-  function makeTextSprite(lines, opts = {}) {
-    const scale = opts.scale || 0.22;
-    const color = opts.color || ACCENT_HEX;
-    const font = opts.font || '600 34px "JetBrains Mono", monospace';
-    const bg = opts.bg || 'rgba(5, 7, 10, 0.88)';
-    const border = opts.border || 'rgba(163, 230, 53, 0.55)';
-
-    const cv = document.createElement('canvas');
-    let ctx = cv.getContext('2d');
-    ctx.font = font;
-    let maxW = 0;
-    lines.forEach((l) => {
-      const w = ctx.measureText(l).width;
-      if (w > maxW) maxW = w;
-    });
-    cv.width = Math.max(520, Math.ceil(maxW + 72));
-    cv.height = 122 * lines.length;
-    ctx = cv.getContext('2d');
-
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(8, 8, cv.width - 16, cv.height - 16, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, 32, 62 + idx * 96);
-    });
-
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      depthTest: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(scale * (cv.width / cv.height), scale, 1);
-    return { sprite, mat };
-  }
-
-  // Draws a tactile off-white paper grain background onto a 2D canvas
   function paintPaperGrain(ctx, w, h, baseColor = '#F4F1EA') {
     ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle paper fiber speckles &ruled lines
-    for (let i = 0; i < 2200; i++) {
+    // Subtle cotton-bond paper fibers
+    for (let i = 0; i < 2400; i++) {
       const x = Math.random() * w;
       const y = Math.random() * h;
       const a = Math.random() * 0.045;
@@ -183,16 +121,11 @@ function init() {
       ctx.fillRect(x, y, 2, 2);
     }
 
-    // Subtle page border shadow
     ctx.strokeStyle = '#D6D1C4';
     ctx.lineWidth = 6;
     ctx.strokeRect(12, 12, w - 24, h - 24);
   }
 
-  /**
-   * Builds a crisp paper application form texture with real form headers,
-   * field labels, input boxes, checkboxes, and a submit button.
-   */
   function makePaperFormTexture(mode = 'hero') {
     const w = 1024;
     const h = 1360;
@@ -203,7 +136,6 @@ function init() {
 
     paintPaperGrain(ctx, w, h, '#F5F2EB');
 
-    // Top Document Header Band
     ctx.fillStyle = '#141923';
     ctx.fillRect(48, 48, w - 96, 118);
 
@@ -215,14 +147,11 @@ function init() {
     ctx.font = '500 20px "JetBrains Mono", monospace';
     ctx.fillText(' PORTAIL RECRUTEMENT · FR / EN   |   RÉF : ING-CV-2026', 80, 136);
 
-    // Helper to draw a labeled input box on the paper
     function drawInputBox(x, y, bw, bh, label, valueText, state = 'normal') {
-      // Field label above box
       ctx.fillStyle = '#334155';
       ctx.font = '700 22px "Inter", sans-serif';
       ctx.fillText(label, x, y - 12);
 
-      // Input Box background + border
       let bg = '#FFFFFF';
       let stroke = '#CBD5E1';
       let badgeText = '';
@@ -253,7 +182,6 @@ function init() {
       ctx.fill();
       ctx.stroke();
 
-      // Status pill in top-right of input
       if (badgeText) {
         ctx.fillStyle = badgeColor;
         ctx.font = '700 18px "JetBrains Mono", monospace';
@@ -261,7 +189,6 @@ function init() {
         ctx.fillText(badgeText, x + bw - tw - 16, y - 12);
       }
 
-      // Value text inside the input box
       if (valueText) {
         ctx.fillStyle = state === 'red' ? '#BE123C' : '#0F172A';
         ctx.font = '600 25px "JetBrains Mono", monospace';
@@ -277,35 +204,12 @@ function init() {
     const fullW = w - 96;
     const isFilled = mode === 'filled' || mode === 'hero';
 
-    // Row 1: 2-Column (Prénom + Nom)
-    drawInputBox(
-      48, 230, colW, 82,
-      'Prénom / First Name *',
-      isFilled ? 'Atanda' : '',
-      isFilled ? 'green' : 'normal'
-    );
-    drawInputBox(
-      48 + colW + 32, 230, colW, 82,
-      'Nom / Last Name *',
-      isFilled ? 'Abdullahi' : '',
-      isFilled ? 'green' : 'normal'
-    );
+    drawInputBox(48, 230, colW, 82, 'Prénom / First Name *', isFilled ? 'Atanda' : '', isFilled ? 'green' : 'normal');
+    drawInputBox(48 + colW + 32, 230, colW, 82, 'Nom / Last Name *', isFilled ? 'Abdullahi' : '', isFilled ? 'green' : 'normal');
 
-    // Row 2: 2-Column (Email + Téléphone)
-    drawInputBox(
-      48, 378, colW, 82,
-      'Courriel / Email *',
-      isFilled ? 'atanda@grenoble-inp.org' : '',
-      isFilled ? 'green' : 'normal'
-    );
-    drawInputBox(
-      48 + colW + 32, 378, colW, 82,
-      'Téléphone / Phone *',
-      isFilled ? '+33 6 •• •• •• ••' : '',
-      isFilled ? 'green' : 'normal'
-    );
+    drawInputBox(48, 378, colW, 82, 'Courriel / Email *', isFilled ? 'waledroid@gmail.com' : '', isFilled ? 'green' : 'normal');
+    drawInputBox(48 + colW + 32, 378, colW, 82, 'Téléphone / Phone *', isFilled ? '+33 7 •• •• •• ••' : '', isFilled ? 'green' : 'normal');
 
-    // Row 3: Full-width File Dropzone (CV PDF)
     ctx.fillStyle = '#334155';
     ctx.font = '700 22px "Inter", sans-serif';
     ctx.fillText('Curriculum Vitae / Resume (PDF) *', 48, 514);
@@ -331,13 +235,7 @@ function init() {
       584
     );
 
-    // Row 4: 2-Column Select Dropdowns (Work Permit + Salary Range)
-    drawInputBox(
-      48, 690, colW, 82,
-      'Autorisation UE / Work Permit *',
-      isFilled ? 'Oui / Yes  ▾' : '— Choisir —  ▾',
-      isFilled ? 'green' : 'normal'
-    );
+    drawInputBox(48, 690, colW, 82, 'Autorisation UE / Work Permit *', isFilled ? 'Oui / Yes  ▾' : '— Choisir —  ▾', isFilled ? 'green' : 'normal');
     drawInputBox(
       48 + colW + 32, 690, colW, 82,
       'Fourchette salariale / Salary',
@@ -345,7 +243,6 @@ function init() {
       mode === 'filled' ? 'orange' : isFilled ? 'green' : 'normal'
     );
 
-    // Row 5: Custom Recruiter Question Textarea
     drawInputBox(
       48, 840, fullW, 132,
       'Question recruteur : Expérience embarquée (Jetson / TensorRT) ?',
@@ -357,9 +254,7 @@ function init() {
       mode === 'filled' ? 'red' : isFilled ? 'green' : 'normal'
     );
 
-    // Row 6: Checkboxes (RGPD Consent ticked vs Marketing left unticked)
     const cbY = 1018;
-    // Checkbox 1 (RGPD)
     ctx.fillStyle = isFilled ? '#10B981' : '#FFFFFF';
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = 3;
@@ -374,7 +269,6 @@ function init() {
     ctx.font = '600 21px "Inter", sans-serif';
     ctx.fillText("J'accepte la politique de confidentialité (RGPD) *", 98, cbY + 25);
 
-    // Checkbox 2 (Marketing — intentionally unticked)
     const cb2Y = 1072;
     ctx.fillStyle = '#FFFFFF';
     ctx.strokeStyle = '#94A3B8';
@@ -384,7 +278,6 @@ function init() {
     ctx.font = '500 21px "Inter", sans-serif';
     ctx.fillText('Recevoir les offres partenaires / Newsletter (ignoré par izifill)', 98, cb2Y + 25);
 
-    // Bottom Submit Button Bar
     ctx.fillStyle = '#141923';
     ctx.beginPath();
     ctx.roundRect(48, 1155, 360, 78, 16);
@@ -393,7 +286,6 @@ function init() {
     ctx.font = '700 24px "JetBrains Mono", monospace';
     ctx.fillText('POSTULER / SUBMIT →', 86, 1203);
 
-    // Stamp on the right of the footer
     ctx.strokeStyle = '#059669';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -409,9 +301,6 @@ function init() {
     return tex;
   }
 
-  /**
-   * Builds a paper card texture for the Tracker sheet in Chapter 4.
-   */
   function makeTrackerSheetTexture() {
     const w = 1024;
     const h = 740;
@@ -430,7 +319,7 @@ function init() {
 
     const rows = [
       { co: 'Isitec International', role: 'Vision IA & Edge Engineer', date: '18 Oct', st: 'OFFRE ✔', col: '#059669', bg: '#D1FAE5' },
-      { co: 'Robotics Lab Grenoble', role: 'Computer Vision Engineer', date: '16 Oct', st: 'ENTRETIEN', col: '#0284C7', bg: '#E0F2FE' },
+      { co: 'Robotics Lab Lyon', role: 'Computer Vision Engineer', date: '16 Oct', st: 'ENTRETIEN', col: '#0284C7', bg: '#E0F2FE' },
       { co: 'Smart Logistics EU', role: 'MLOps & ONNX Engineer', date: '14 Oct', st: 'POSTULÉ ✔', col: '#4D7C0F', bg: '#ECFCCB' },
       { co: 'DeepEdge Systems', role: 'Embedded AI Developer', date: '11 Oct', st: 'POSTULÉ ✔', col: '#4D7C0F', bg: '#ECFCCB' },
     ];
@@ -453,7 +342,6 @@ function init() {
       ctx.font = '500 21px "JetBrains Mono", monospace';
       ctx.fillText(`${r.role}  ·  ${r.date}`, 68, y + 80);
 
-      // Status Pill
       ctx.fillStyle = r.bg;
       ctx.strokeStyle = r.col;
       ctx.lineWidth = 3;
@@ -473,29 +361,10 @@ function init() {
     return tex;
   }
 
-  function makeSoftGlowDisc() {
-    const s = 128;
-    const cv = document.createElement('canvas');
-    cv.width = s;
-    cv.height = s;
-    const ctx = cv.getContext('2d');
-    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.3, 'rgba(163,230,53,0.8)');
-    g.addColorStop(0.7, 'rgba(163,230,53,0.15)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-  const softGlowTexture = makeSoftGlowDisc();
-
   /* ==========================================================
-     BACKGROUND AMBIENCE — Soft Optical Dust & Stage Floor
+     BACKGROUND AMBIENCE — Soft Optical Dust & Subtle Reference Grid
      ========================================================== */
-  const DUST_COUNT = 700;
+  const DUST_COUNT = 600;
   const dustPos = new Float32Array(DUST_COUNT * 3);
   for (let i = 0; i < DUST_COUNT; i++) {
     dustPos[i * 3 + 0] = (Math.random() - 0.5) * 24;
@@ -507,9 +376,9 @@ function init() {
   const dustMat = new THREE.PointsMaterial({
     map: softGlowTexture,
     color: ACCENT,
-    size: 0.11,
+    size: 0.10,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.22,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
@@ -517,31 +386,61 @@ function init() {
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
 
-  const STAGE_X = -1.45;
-
   const stageFloorGroup = new THREE.Group();
-  stageFloorGroup.position.set(STAGE_X, -1.45, 0);
+  stageFloorGroup.position.set(STAGE_X, -1.52, 0);
   scene.add(stageFloorGroup);
 
   const floorGrid = new THREE.GridHelper(6.6, 16, ACCENT, 0x16202a);
   floorGrid.material.transparent = true;
-  floorGrid.material.opacity = 0.22;
+  floorGrid.material.opacity = 0.20;
   stageFloorGroup.add(floorGrid);
 
-  // Shared Paper Textures
+  const stageShadow = buildContactShadow(3.2, 2.2, 0.55);
+  stageShadow.position.y = 0.01;
+  stageFloorGroup.add(stageShadow);
+
+  // Shared Tactile Cotton-Bond Paper & Metal Materials
   const heroFormTex = makePaperFormTexture('hero');
   const blankFormTex = makePaperFormTexture('blank');
   const filledFormTex = makePaperFormTexture('filled');
 
   const paperSideMat = new THREE.MeshStandardMaterial({
-    color: 0xe6e1d6,
-    roughness: 0.75,
-    metalness: 0.05,
+    color: 0xe6e0d4,
+    roughness: 0.85,
+    metalness: 0.02,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+  });
+
+  const brushedSteelMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc2ccd8,
+    metalness: 0.94,
+    roughness: 0.22,
+    roughnessMap: brushed.roughnessMap,
+    bumpMap: brushed.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.25,
+  });
+
+  const darkAnodizedMat = new THREE.MeshPhysicalMaterial({
+    color: 0x131822,
+    metalness: 0.72,
+    roughness: 0.34,
+    roughnessMap: anodized.roughnessMap,
+    bumpMap: anodized.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.38,
+  });
+
+  const brassRivetMat = new THREE.MeshStandardMaterial({
+    color: 0xd4af37,
+    metalness: 0.92,
+    roughness: 0.24,
   });
 
   /* ==========================================================
-     CHAPTER 0: HERO — 3D Paper Application Form on Clipboard
-     with Floating izifill Chrome MV3 Extension Badge
+     CHAPTER 0: HERO — Photorealistic Anodized Clipboard &
+     Multi-Sheet Tactile Paper Application Form (x = -1.45)
      ========================================================== */
   const ch0Group = new THREE.Group();
   ch0Group.position.set(STAGE_X, 0.0, 0);
@@ -551,65 +450,88 @@ function init() {
   clipboardRig.rotation.set(-0.08, 0.26, -0.02);
   ch0Group.add(clipboardRig);
 
-  // Dark slate clipboard backing board
+  // Sculpted phenolic / dark anodized clipboard backing with subtle rubber corner bumpers
   const boardBacking = new THREE.Mesh(
-    new RoundedBoxGeometry(2.55, 3.32, 0.08, 4, 0.06),
-    new THREE.MeshPhysicalMaterial({
-      color: 0x121721,
-      metalness: 0.65,
-      roughness: 0.35,
-      clearcoat: 0.4,
-    })
+    new RoundedBoxGeometry(2.58, 3.36, 0.08, 4, 0.055),
+    darkAnodizedMat
   );
-  boardBacking.position.set(0, 0, -0.05);
+  boardBacking.position.set(0, 0, -0.055);
+  boardBacking.castShadow = true;
+  boardBacking.receiveShadow = true;
   clipboardRig.add(boardBacking);
 
-  // Metallic clipboard clip at top
-  const metalClip = new THREE.Mesh(
-    new RoundedBoxGeometry(0.82, 0.22, 0.14, 3, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
-  );
-  metalClip.position.set(0, 1.62, 0.02);
-  clipboardRig.add(metalClip);
+  // Detailed brushed-steel mechanical clipboard spring clip (base, hinge barrel, lever jaw, rivets)
+  const clipGroup = new THREE.Group();
+  clipGroup.position.set(0, 1.56, 0.03);
+  clipboardRig.add(clipGroup);
 
-  // Second stacked paper sheet slightly rotated behind main sheet
-  const backSheet = new THREE.Mesh(
-    new THREE.BoxGeometry(2.34, 3.08, 0.03),
-    paperSideMat
-  );
-  backSheet.position.set(0.06, -0.04, -0.01);
-  backSheet.rotation.z = -0.035;
-  clipboardRig.add(backSheet);
+  const clipBase = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.20, 0.06, 3, 0.02), brushedSteelMat);
+  clipBase.castShadow = true;
+  clipGroup.add(clipBase);
 
-  // Main Paper Application Form Sheet with printed form texture
+  const clipHinge = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.76, 20), brushedSteelMat);
+  clipHinge.rotation.z = Math.PI / 2;
+  clipHinge.position.set(0, 0.06, 0.05);
+  clipGroup.add(clipHinge);
+
+  const clipJaw = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.16, 0.04, 3, 0.015), brushedSteelMat);
+  clipJaw.position.set(0, -0.05, 0.08);
+  clipJaw.rotation.x = 0.14;
+  clipJaw.castShadow = true;
+  clipGroup.add(clipJaw);
+
+  // Black rubber grip sleeves on clip jaw tips
+  for (const rx of [-0.36, 0.36]) {
+    const grip = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.09, 0.055, 2, 0.01), darkAnodizedMat);
+    grip.position.set(rx, -0.09, 0.082);
+    clipGroup.add(grip);
+    // Brass rivets on clip baseplate
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 16), brassRivetMat);
+    rivet.rotation.x = Math.PI / 2;
+    rivet.position.set(rx * 0.85, 0.01, 0.01);
+    clipGroup.add(rivet);
+  }
+
+  // Stacked fanned backing sheets for physical paper thickness
+  for (let s = 0; s < 2; s++) {
+    const subSheet = new THREE.Mesh(new THREE.BoxGeometry(2.34, 3.08, 0.018), paperSideMat);
+    subSheet.position.set(0.045 * (s + 1), -0.03 * (s + 1), -0.014 - s * 0.018);
+    subSheet.rotation.z = -0.022 * (s + 1);
+    subSheet.castShadow = true;
+    clipboardRig.add(subSheet);
+  }
+
+  // Main Tactile Cotton-Bond Paper Form Sheet
   const ch0PaperMat = new THREE.MeshStandardMaterial({
     map: heroFormTex,
-    roughness: 0.62,
-    metalness: 0.04,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+    roughness: 0.78,
+    metalness: 0.02,
     transparent: true,
     opacity: 1,
   });
   const mainSheet = new THREE.Mesh(
-    new THREE.BoxGeometry(2.34, 3.08, 0.04),
+    new THREE.BoxGeometry(2.34, 3.08, 0.028),
     [paperSideMat, paperSideMat, paperSideMat, paperSideMat, ch0PaperMat, paperSideMat]
   );
-  mainSheet.position.set(0, 0, 0.03);
+  mainSheet.position.set(0, 0, 0.024);
+  mainSheet.castShadow = true;
+  mainSheet.receiveShadow = true;
   clipboardRig.add(mainSheet);
 
-  // Subtle glowing perimeter frame around the clipboard form
   const ch0HaloMat = new THREE.LineBasicMaterial({
     color: ACCENT,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.50,
   });
   const ch0HaloFrame = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(2.38, 3.12, 0.05)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(2.38, 3.12, 0.04)),
     ch0HaloMat
   );
-  ch0HaloFrame.position.set(0, 0, 0.035);
+  ch0HaloFrame.position.set(0, 0, 0.026);
   clipboardRig.add(ch0HaloFrame);
 
-  // Floating izifill Chrome Badge above-left of the paper form
   const extBadge = makeTextSprite(
     ['⚡ izifill · CHROME MV3', 'Formulaire rempli en 1 clic'],
     { scale: 0.32, color: ACCENT_HEX, border: 'rgba(163,230,53,0.75)' }
@@ -625,15 +547,14 @@ function init() {
   ch0Group.add(localBadge.sprite);
 
   /* ==========================================================
-     CHAPTER 1: DÉTECTER & MATCHER — Paper Form Scanned by
-     Laser + 31-Key Bilingual FR/EN Profile Card
+     CHAPTER 1: DÉTECTER & MATCHER — Optical Laser Bar over
+     Tactile Paper Form + Machined 31-Key Profile Card
      ========================================================== */
   const ch1Group = new THREE.Group();
   ch1Group.position.set(STAGE_X, 0.0, 0);
   ch1Group.visible = false;
   scene.add(ch1Group);
 
-  // Left side: Blank/Unfilled Paper Form being scanned
   const scanFormRig = new THREE.Group();
   scanFormRig.position.set(-1.05, 0.0, 0);
   scanFormRig.rotation.y = 0.22;
@@ -641,31 +562,44 @@ function init() {
 
   const ch1PaperMat = new THREE.MeshStandardMaterial({
     map: blankFormTex,
-    roughness: 0.65,
-    metalness: 0.04,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+    roughness: 0.80,
+    metalness: 0.02,
     transparent: true,
     opacity: 1,
   });
   const scanPaperMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.05, 2.7, 0.04),
+    new THREE.BoxGeometry(2.05, 2.7, 0.036),
     [paperSideMat, paperSideMat, paperSideMat, paperSideMat, ch1PaperMat, paperSideMat]
   );
+  scanPaperMesh.castShadow = true;
+  scanPaperMesh.receiveShadow = true;
   scanFormRig.add(scanPaperMesh);
 
-  // Glowing green laser bar scanning vertically over the paper form
-  const scanLaserMat = new THREE.MeshBasicMaterial({
-    color: ACCENT,
-    transparent: true,
-    opacity: 0.9,
-  });
-  const scanLaser = new THREE.Mesh(
-    new THREE.BoxGeometry(2.18, 0.05, 0.12),
-    scanLaserMat
-  );
-  scanLaser.position.set(0, 0, 0.06);
+  // Physical Anodized Laser Scanner Bar + Glowing Optical Beam Line
+  const scanLaser = new THREE.Group();
+  scanLaser.position.set(0, 0, 0.09);
   scanFormRig.add(scanLaser);
 
-  // Right side: Saved User Profile Card (31 FR/EN Keys)
+  const scanBarBody = new THREE.Mesh(
+    new RoundedBoxGeometry(2.22, 0.065, 0.075, 2, 0.015),
+    darkAnodizedMat
+  );
+  scanLaser.add(scanBarBody);
+
+  const scanLaserMat = new THREE.MeshStandardMaterial({
+    color: ACCENT,
+    emissive: ACCENT,
+    emissiveIntensity: 1.8,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const scanBeam = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.018, 0.02), scanLaserMat);
+  scanBeam.position.set(0, 0, -0.045);
+  scanLaser.add(scanBeam);
+
+  // Right side: Machined Anodized Profile Card (31 FR/EN Keys)
   const profileCardRig = new THREE.Group();
   profileCardRig.position.set(1.18, 0.0, 0.12);
   profileCardRig.rotation.y = -0.22;
@@ -718,23 +652,26 @@ function init() {
 
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
   }
 
-  const ch1ProfileMat = new THREE.MeshStandardMaterial({
+  const ch1ProfileMat = new THREE.MeshPhysicalMaterial({
     map: makeProfileCardTexture(),
-    roughness: 0.4,
-    metalness: 0.2,
+    roughness: 0.28,
+    metalness: 0.25,
+    clearcoat: 0.65,
     transparent: true,
     opacity: 1,
   });
   const profileCardMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.85, 2.45, 0.05),
-    [paperSideMat, paperSideMat, paperSideMat, paperSideMat, ch1ProfileMat, paperSideMat]
+    new THREE.BoxGeometry(1.85, 2.45, 0.055),
+    [darkAnodizedMat, darkAnodizedMat, darkAnodizedMat, darkAnodizedMat, ch1ProfileMat, darkAnodizedMat]
   );
+  profileCardMesh.castShadow = true;
   profileCardRig.add(profileCardMesh);
 
-  // Connecting Matching Arcs between Paper Form fields and Profile Keys
+  // Translucent Fiber-Optic Matching Tubes between Paper Form & Profile Keys
   const matchFieldY = [0.78, 0.40, 0.02, -0.36, -0.74];
   const matchArcs = [];
   const matchPulses = [];
@@ -743,23 +680,26 @@ function init() {
     const mid = new THREE.Vector3(0.05, y + 0.24, 0.65);
     const end = new THREE.Vector3(0.38, y, 0.18);
     const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-    const pts = curve.getPoints(28);
-    const arcGeo = new THREE.BufferGeometry().setFromPoints(pts);
     const arcColor = idx === 3 ? AMBER : ACCENT;
-    const arcMat = new THREE.LineBasicMaterial({
+    const tubeMat = new THREE.MeshPhysicalMaterial({
       color: arcColor,
+      emissive: arcColor,
+      emissiveIntensity: 0.45,
+      roughness: 0.15,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.55,
     });
-    ch1Group.add(new THREE.Line(arcGeo, arcMat));
-    matchArcs.push(arcMat);
+    ch1Group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.011, 8, false), tubeMat));
+    matchArcs.push(tubeMat);
 
-    const pMat = new THREE.MeshBasicMaterial({
+    const pMat = new THREE.MeshStandardMaterial({
       color: arcColor,
+      emissive: arcColor,
+      emissiveIntensity: 1.8,
       transparent: true,
       opacity: 0.95,
     });
-    const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), pMat);
+    const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 14), pMat);
     ch1Group.add(pMesh);
     matchPulses.push({ mesh: pMesh, mat: pMat, curve, offset: idx * 0.2 });
   });
@@ -772,8 +712,8 @@ function init() {
   ch1Group.add(ch1Hud.sprite);
 
   /* ==========================================================
-     CHAPTER 2: REMPLIR — Close-up Paper Application Form with
-     3D Input Boxes & Green / Orange / Red Confidence Fill
+     CHAPTER 2: REMPLIR — Tactile Cotton-Bond Paper Form with
+     3D Input Box Confidence Highlight Frames
      ========================================================== */
   const ch2Group = new THREE.Group();
   ch2Group.position.set(STAGE_X, 0.04, 0);
@@ -786,30 +726,30 @@ function init() {
 
   const ch2PaperMat = new THREE.MeshStandardMaterial({
     map: filledFormTex,
-    roughness: 0.58,
-    metalness: 0.04,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+    roughness: 0.78,
+    metalness: 0.02,
     transparent: true,
     opacity: 1,
   });
   const ch2PaperSheet = new THREE.Mesh(
-    new THREE.BoxGeometry(2.54, 3.30, 0.05),
+    new THREE.BoxGeometry(2.54, 3.30, 0.042),
     [paperSideMat, paperSideMat, paperSideMat, paperSideMat, ch2PaperMat, paperSideMat]
   );
+  ch2PaperSheet.castShadow = true;
+  ch2PaperSheet.receiveShadow = true;
   ch2PaperRig.add(ch2PaperSheet);
 
-  // Exact canvas-to-3D coordinate mapping for the 8 input boxes on the 2.54 x 3.30 paper sheet:
-  // Canvas is 1024 x 1360:
-  //   3D X = ((cx + cw/2) / 1024 - 0.5) * 2.54
-  //   3D Y = (0.5 - (cy + ch/2) / 1360) * 3.30
   const ch2BoxSpecs = [
-    { x: -0.575, y: 0.992, w: 1.07, h: 0.20, col: EMERALD }, // Prénom
-    { x: 0.575, y: 0.992, w: 1.07, h: 0.20, col: EMERALD },  // Nom
-    { x: -0.575, y: 0.633, w: 1.07, h: 0.20, col: EMERALD }, // Email
-    { x: 0.575, y: 0.633, w: 1.07, h: 0.20, col: EMERALD },  // Téléphone
-    { x: 0.0, y: 0.257, w: 2.30, h: 0.23, col: EMERALD },    // CV PDF Dropzone
-    { x: -0.575, y: -0.124, w: 1.07, h: 0.20, col: EMERALD },// Autorisation UE
-    { x: 0.575, y: -0.124, w: 1.07, h: 0.20, col: AMBER },   // Fourchette salariale (Orange)
-    { x: 0.0, y: -0.548, w: 2.30, h: 0.32, col: ROSE },      // Question recruteur (Rouge)
+    { x: -0.575, y: 0.992, w: 1.07, h: 0.20, col: EMERALD },
+    { x: 0.575, y: 0.992, w: 1.07, h: 0.20, col: EMERALD },
+    { x: -0.575, y: 0.633, w: 1.07, h: 0.20, col: EMERALD },
+    { x: 0.575, y: 0.633, w: 1.07, h: 0.20, col: EMERALD },
+    { x: 0.0, y: 0.257, w: 2.30, h: 0.23, col: EMERALD },
+    { x: -0.575, y: -0.124, w: 1.07, h: 0.20, col: EMERALD },
+    { x: 0.575, y: -0.124, w: 1.07, h: 0.20, col: AMBER },
+    { x: 0.0, y: -0.548, w: 2.30, h: 0.32, col: ROSE },
   ];
 
   const ch2InputFrames = ch2BoxSpecs.map((b) => {
@@ -819,12 +759,11 @@ function init() {
       opacity: 0.95,
     });
     const frame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, b.h, 0.025)),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, b.h, 0.03)),
       edgeMat
     );
-    frame.position.set(b.x, b.y, 0.038);
+    frame.position.set(b.x, b.y, 0.036);
     ch2PaperRig.add(frame);
-
     return { frame, edgeMat };
   });
 
@@ -836,15 +775,14 @@ function init() {
   ch2Group.add(ch2HudLegend.sprite);
 
   /* ==========================================================
-     CHAPTER 3: APPRENDRE — Central 3D Database Icon (Stacked
-     Cylinders) + Decision Action Flow ("Enregistrer Q→R ? → ✔ OUI")
+     CHAPTER 3: APPRENDRE — Decision Form → Optical Crystal Node
+     → Photorealistic Machined 3D Server Storage Database Array
      ========================================================== */
   const ch3Group = new THREE.Group();
   ch3Group.position.set(STAGE_X, 0.0, 0);
   ch3Group.visible = false;
   scene.add(ch3Group);
 
-  // 1) Left side: Mini Paper Question Snippet + Decision Action Card
   const decisionGroup = new THREE.Group();
   decisionGroup.position.set(-1.28, 0.08, 0.15);
   decisionGroup.rotation.y = 0.22;
@@ -860,14 +798,12 @@ function init() {
 
     paintPaperGrain(ctx, w, h, '#F5F2EB');
 
-    // Top header
     ctx.fillStyle = '#141923';
     ctx.fillRect(36, 36, w - 72, 86);
     ctx.fillStyle = ROSE_HEX;
     ctx.font = '700 24px "JetBrains Mono", monospace';
     ctx.fillText('QUESTION INÉDITE DÉTECTÉE', 62, 90);
 
-    // Question Box
     ctx.fillStyle = '#334155';
     ctx.font = '700 22px "Inter", sans-serif';
     ctx.fillText('Question du formulaire :', 44, 174);
@@ -883,7 +819,6 @@ function init() {
     ctx.font = '600 23px "Inter", sans-serif';
     ctx.fillText('« Expérience Jetson / TensorRT ? »', 66, 242);
 
-    // User Answer Box
     ctx.fillStyle = '#334155';
     ctx.font = '700 22px "Inter", sans-serif';
     ctx.fillText('Votre réponse saisie :', 44, 332);
@@ -899,7 +834,6 @@ function init() {
     ctx.font = '700 24px "JetBrains Mono", monospace';
     ctx.fillText('« 3 ans — PyTorch & TensorRT »', 66, 404);
 
-    // Decision Action Box at bottom
     ctx.fillStyle = '#141923';
     ctx.strokeStyle = ACCENT_HEX;
     ctx.lineWidth = 5;
@@ -912,7 +846,6 @@ function init() {
     ctx.font = '700 24px "Inter", sans-serif';
     ctx.fillText('DÉCISION : Mémoriser cette Q→R ?', 74, 544);
 
-    // YES Button (Active Green)
     ctx.fillStyle = '#10B981';
     ctx.beginPath();
     ctx.roundRect(74, 578, 310, 92, 14);
@@ -921,7 +854,6 @@ function init() {
     ctx.font = '700 26px "JetBrains Mono", monospace';
     ctx.fillText('✔ OUI, ENREGISTRER', 96, 634);
 
-    // NO Button (Muted)
     ctx.strokeStyle = '#64748B';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -939,67 +871,88 @@ function init() {
 
   const decisionCardMat = new THREE.MeshStandardMaterial({
     map: makeDecisionCardTexture(),
-    roughness: 0.55,
-    metalness: 0.05,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+    roughness: 0.78,
+    metalness: 0.02,
     transparent: true,
     opacity: 1,
   });
   const decisionCardMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.78, 2.0, 0.05),
+    new THREE.BoxGeometry(1.78, 2.0, 0.042),
     [paperSideMat, paperSideMat, paperSideMat, paperSideMat, decisionCardMat, paperSideMat]
   );
+  decisionCardMesh.castShadow = true;
   decisionGroup.add(decisionCardMesh);
 
-  // 3D Decision Diamond Node in the center between the Form Card and the Database
+  // Faceted Optical Glass Decision Crystal + Brushed Titanium Gimbal Ring
   const diamondGroup = new THREE.Group();
   diamondGroup.position.set(-0.02, 0.08, 0.35);
   ch3Group.add(diamondGroup);
 
-  const diamondMat = new THREE.MeshStandardMaterial({
+  const diamondMat = new THREE.MeshPhysicalMaterial({
     color: ACCENT,
     emissive: ACCENT,
-    emissiveIntensity: 0.75,
-    roughness: 0.2,
-    metalness: 0.5,
+    emissiveIntensity: 0.55,
+    metalness: 0.35,
+    roughness: 0.06,
+    envMapIntensity: 2.2,
+    clearcoat: 1.0,
+    iridescence: 1.0,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.82,
   });
   const diamondMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), diamondMat);
   diamondGroup.add(diamondMesh);
 
-  const diamondHaloMat = new THREE.MeshBasicMaterial({
-    color: EMERALD,
+  const diamondHaloMat = new THREE.MeshPhysicalMaterial({
+    color: 0xbac4d0,
+    metalness: 0.95,
+    roughness: 0.2,
+    emissive: EMERALD,
+    emissiveIntensity: 0.25,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.95,
   });
-  const diamondHalo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.42, 0.02, 16, 48),
-    diamondHaloMat
-  );
+  const diamondHalo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.022, 16, 48), diamondHaloMat);
   diamondGroup.add(diamondHalo);
 
-  // 2) Right-Center: Classic 3D Database Icon (3 Stacked Cylindrical Platters)
+  // Photorealistic 3D Server Storage Platter Array (Anodized Titanium + Frosted Light-Guide Rings)
   const dbGroup = new THREE.Group();
   dbGroup.position.set(1.18, 0.02, 0.05);
   dbGroup.rotation.set(0.18, -0.25, 0);
   ch3Group.add(dbGroup);
 
   const dbCylinderMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f172a,
-    metalness: 0.82,
-    roughness: 0.22,
-    clearcoat: 0.7,
+    color: 0x222d3d,
+    metalness: 0.85,
+    roughness: 0.28,
+    roughnessMap: anodized.roughnessMap,
+    bumpMap: anodized.bumpMap,
+    bumpScale: 0.005,
+    clearcoat: 0.55,
     transparent: true,
     opacity: 0.98,
   });
   const dbCapMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1e293b,
-    metalness: 0.75,
-    roughness: 0.25,
-    clearcoat: 0.6,
+    color: 0x334155,
+    metalness: 0.90,
+    roughness: 0.24,
+    roughnessMap: brushed.roughnessMap,
+    bumpMap: brushed.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.45,
     transparent: true,
     opacity: 0.98,
   });
+
+  // 4 Vertical brushed stainless structural tie-rods connecting the 3 platters
+  for (let r = 0; r < 4; r++) {
+    const ang = (r / 4) * Math.PI * 2 + Math.PI / 4;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.88, 14), brushedSteelMat);
+    rod.position.set(Math.cos(ang) * 0.78, 0, Math.sin(ang) * 0.78);
+    dbGroup.add(rod);
+  }
 
   const dbDiscs = [];
   const discYs = [0.68, 0.0, -0.68];
@@ -1008,77 +961,80 @@ function init() {
     discTier.position.y = dy;
     dbGroup.add(discTier);
 
-    // Main Database Platter Cylinder
     const cyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.92, 0.92, 0.48, 48),
+      new THREE.CylinderGeometry(0.92, 0.92, 0.46, 56),
       [dbCylinderMat, dbCapMat, dbCapMat]
     );
+    cyl.castShadow = true;
+    cyl.receiveShadow = true;
     discTier.add(cyl);
 
-    // Glowing Neon Ring around the platter bevel
+    // Machined brushed steel center spindle cap on top platter
+    if (idx === 0) {
+      const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.06, 32), brushedSteelMat);
+      spindle.position.y = 0.25;
+      discTier.add(spindle);
+    }
+
+    // Glowing Frosted Acrylic Optical Ring around platter bevel
     const ringCol = idx === 0 ? EMERALD : idx === 1 ? ACCENT : CYAN;
-    const ringMat = new THREE.MeshBasicMaterial({
+    const ringMat = new THREE.MeshStandardMaterial({
       color: ringCol,
+      emissive: ringCol,
+      emissiveIntensity: 1.25,
+      roughness: 0.18,
       transparent: true,
       opacity: 0.95,
     });
-    const topRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.93, 0.026, 16, 64),
-      ringMat
-    );
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.024, 16, 64), ringMat);
     topRing.rotation.x = Math.PI / 2;
-    topRing.position.y = 0.22;
+    topRing.position.y = 0.21;
     discTier.add(topRing);
 
-    const botRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.93, 0.018, 16, 64),
-      ringMat
-    );
+    const botRing = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.016, 16, 64), ringMat);
     botRing.rotation.x = Math.PI / 2;
-    botRing.position.y = -0.22;
+    botRing.position.y = -0.21;
     discTier.add(botRing);
 
-    // Front LED Status Indicator Bars on each Database Cylinder
+    // Front recessed LED status indicators
     for (let led = 0; led < 3; led++) {
-      const ledMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.042, 12, 12),
-        ringMat
-      );
+      const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), ringMat);
       const angle = -0.35 + led * 0.22;
-      ledMesh.position.set(Math.sin(angle) * 0.94, 0, Math.cos(angle) * 0.94);
+      ledMesh.position.set(Math.sin(angle) * 0.935, 0, Math.cos(angle) * 0.935);
       discTier.add(ledMesh);
     }
 
     dbDiscs.push({ tier: discTier, ringMat, baseY: dy });
   });
 
-  // Data Flow Stream from Decision Card → Decision Diamond → 3D Database
+  // Volumetric Optical Fiber Data Conduit from Decision Card → Crystal → Database
   const dbStreamCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.45, -0.25, 0.22),
     new THREE.Vector3(-0.02, 0.08, 0.35),
     new THREE.Vector3(0.55, 0.45, 0.25),
     new THREE.Vector3(1.18, 0.68, 0.1),
   ]);
-  const dbStreamLineMat = new THREE.LineBasicMaterial({
+  const dbStreamLineMat = new THREE.MeshPhysicalMaterial({
     color: EMERALD,
+    emissive: EMERALD,
+    emissiveIntensity: 0.55,
+    roughness: 0.15,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.65,
   });
-  ch3Group.add(
-    new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(dbStreamCurve.getPoints(36)),
-      dbStreamLineMat
-    )
-  );
+  ch3Group.add(new THREE.Mesh(new THREE.TubeGeometry(dbStreamCurve, 36, 0.015, 10, false), dbStreamLineMat));
 
   const dbPackets = [];
   for (let i = 0; i < 4; i++) {
-    const pkMat = new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? EMERALD : ACCENT,
+    const pkCol = i % 2 === 0 ? EMERALD : ACCENT;
+    const pkMat = new THREE.MeshStandardMaterial({
+      color: pkCol,
+      emissive: pkCol,
+      emissiveIntensity: 1.8,
       transparent: true,
       opacity: 0.95,
     });
-    const pkMesh = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), pkMat);
+    const pkMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 14), pkMat);
     ch3Group.add(pkMesh);
     dbPackets.push({ mesh: pkMesh, mat: pkMat, offset: i * 0.25 });
   }
@@ -1091,66 +1047,80 @@ function init() {
   ch3Group.add(ch3HudDb.sprite);
 
   /* ==========================================================
-     CHAPTER 4: SUIVRE — Multi-Step Paper Form Progression +
-     Paper Application Tracker Sheet
+     CHAPTER 4: SUIVRE — Glass Milestone Rail + Tactile
+     Application Tracker Sheet
      ========================================================== */
   const ch4Group = new THREE.Group();
   ch4Group.position.set(STAGE_X, -0.04, 0);
   ch4Group.visible = false;
   scene.add(ch4Group);
 
-  // Upper 3-step Mini Form Progression (Étape 1 ✔ → Étape 2 ✔ → Envoyé ✔)
   const pilotStepGroup = new THREE.Group();
   pilotStepGroup.position.set(0, 1.08, 0.15);
   ch4Group.add(pilotStepGroup);
 
-  const stepLabels = ['ÉTAPE 1 ✔', 'ÉTAPE 2 ✔', 'ENVOYÉ ✔'];
   const stepPositions = [-1.22, 0.0, 1.22];
   const stepNodes = stepPositions.map((sx, idx) => {
     const col = idx === 2 ? EMERALD : ACCENT;
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshPhysicalMaterial({
       color: col,
       emissive: col,
-      emissiveIntensity: 0.6,
-      roughness: 0.25,
+      emissiveIntensity: 0.55,
+      roughness: 0.14,
+      metalness: 0.15,
+      clearcoat: 1.0,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.94,
     });
-    const node = new THREE.Mesh(
-      new RoundedBoxGeometry(0.84, 0.32, 0.12, 3, 0.05),
-      mat
-    );
+    const node = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.32, 0.12, 4, 0.055), mat);
     node.position.set(sx, 0, 0);
+    node.castShadow = true;
     pilotStepGroup.add(node);
-    return { node, mat, label: stepLabels[idx] };
+    return { node, mat };
   });
 
-  const stepRailMat = new THREE.MeshBasicMaterial({
-    color: ACCENT,
+  const stepRailMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc2ccd8,
+    metalness: 0.92,
+    roughness: 0.2,
+    emissive: ACCENT,
+    emissiveIntensity: 0.18,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.85,
   });
-  pilotStepGroup.add(
-    new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.04, 0.04), stepRailMat)
-  );
+  const stepRail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.45, 16), stepRailMat);
+  stepRail.rotation.z = Math.PI / 2;
+  pilotStepGroup.add(stepRail);
 
-  // Lower Paper Application Tracker Sheet
   const trackerRig = new THREE.Group();
   trackerRig.position.set(0, -0.32, 0);
   trackerRig.rotation.set(0.08, 0.16, 0);
   ch4Group.add(trackerRig);
 
+  // Dark anodized desk backing tray under the tracker paper sheet
+  const trackerBacking = new THREE.Mesh(
+    new RoundedBoxGeometry(3.32, 2.42, 0.06, 4, 0.04),
+    darkAnodizedMat
+  );
+  trackerBacking.position.z = -0.045;
+  trackerBacking.castShadow = true;
+  trackerRig.add(trackerBacking);
+
   const trackerTexMat = new THREE.MeshStandardMaterial({
     map: makeTrackerSheetTexture(),
-    roughness: 0.55,
-    metalness: 0.05,
+    bumpMap: paperBump,
+    bumpScale: 0.008,
+    roughness: 0.78,
+    metalness: 0.02,
     transparent: true,
     opacity: 1,
   });
   const trackerSheetMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(3.15, 2.25, 0.05),
+    new THREE.BoxGeometry(3.15, 2.25, 0.036),
     [paperSideMat, paperSideMat, paperSideMat, paperSideMat, trackerTexMat, paperSideMat]
   );
+  trackerSheetMesh.castShadow = true;
+  trackerSheetMesh.receiveShadow = true;
   trackerRig.add(trackerSheetMesh);
 
   const ch4Hud = makeTextSprite(
@@ -1161,7 +1131,7 @@ function init() {
   ch4Group.add(ch4Hud.sprite);
 
   /* ==========================================================
-     CAMERA CHOREOGRAPHY (Split-Screen Left Stage, Same as Homepage)
+     CAMERA CHOREOGRAPHY — Exact keyframes preserved
      ========================================================== */
   const CAM_KF = [
     { p: 0.00, pos: [0.0, 0.25, 6.8], look: [0.0, 0.04, 0.0] },
@@ -1282,7 +1252,6 @@ function init() {
     window.addEventListener('scroll', readScroll, { passive: true });
   }
 
-  // Subtle Mouse Parallax
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
   window.addEventListener(
     'pointermove',
@@ -1294,7 +1263,7 @@ function init() {
   );
 
   /* ==========================================================
-     FRAME UPDATE (Continuous Reversible Scroll-Driven State)
+     FRAME UPDATE
      ========================================================== */
   const _pt = new THREE.Vector3();
 
@@ -1311,40 +1280,36 @@ function init() {
     mouse.y += (mouse.ty - mouse.y) * 0.06;
 
     sampleCamera(p);
-    camera.position.set(
-      camPos.x + mouse.x * 0.16,
-      camPos.y - mouse.y * 0.10,
-      camPos.z
-    );
+    camera.position.set(camPos.x + mouse.x * 0.16, camPos.y - mouse.y * 0.10, camPos.z);
     camera.lookAt(camLook.x, camLook.y, camLook.z);
 
     applyCards(p);
-    dustPoints.rotation.y = t * 0.018 + p * 0.35;
+    dustPoints.rotation.y = t * 0.016 + p * 0.35;
 
-    // --- CHAPTER 0: HERO (Paper Clipboard Form + izifill Badge) [0.00 .. 0.18] ---
+    // --- CHAPTER 0 ---
     const ch0Alpha = 1 - smoothstep(0.13, 0.19, p);
     ch0Group.visible = ch0Alpha > 0.001;
     if (ch0Group.visible) {
       clipboardRig.rotation.y = 0.24 + Math.sin(t * 0.65) * 0.12 + p * 0.8;
       clipboardRig.rotation.x = -0.06 + Math.cos(t * 0.5) * 0.05;
       ch0PaperMat.opacity = ch0Alpha;
-      ch0HaloMat.opacity = 0.55 * ch0Alpha;
+      ch0HaloMat.opacity = 0.50 * ch0Alpha;
       extBadge.mat.opacity = 0.94 * ch0Alpha;
       localBadge.mat.opacity = 0.92 * ch0Alpha;
     }
 
-    // --- CHAPTER 1: DÉTECTER & MATCHER (Paper Form Scanner + 31-Key Card) [0.16 .. 0.36] ---
+    // --- CHAPTER 1 ---
     const ch1Alpha = smoothstep(0.15, 0.20, p) * (1 - smoothstep(0.33, 0.38, p));
     ch1Group.visible = ch1Alpha > 0.001;
     if (ch1Group.visible) {
       ch1Group.position.y = -(1 - ch1Alpha) * 0.22;
       scanLaser.position.y = Math.sin(t * 2.1) * 1.05;
-      scanLaserMat.opacity = 0.9 * ch1Alpha;
+      scanLaserMat.opacity = 0.95 * ch1Alpha;
       ch1PaperMat.opacity = ch1Alpha;
       ch1ProfileMat.opacity = ch1Alpha;
 
       matchArcs.forEach((m) => {
-        m.opacity = 0.75 * ch1Alpha;
+        m.opacity = 0.55 * ch1Alpha;
       });
       matchPulses.forEach((mp) => {
         const u = (t * 0.65 + mp.offset) % 1;
@@ -1355,7 +1320,7 @@ function init() {
       ch1Hud.mat.opacity = 0.92 * ch1Alpha;
     }
 
-    // --- CHAPTER 2: REMPLIR (Paper Form + Green/Orange/Red Input Boxes) [0.35 .. 0.56] ---
+    // --- CHAPTER 2 ---
     const ch2Alpha = smoothstep(0.35, 0.40, p) * (1 - smoothstep(0.53, 0.58, p));
     ch2Group.visible = ch2Alpha > 0.001;
     if (ch2Group.visible) {
@@ -1370,28 +1335,26 @@ function init() {
       ch2HudLegend.mat.opacity = 0.94 * ch2Alpha;
     }
 
-    // --- CHAPTER 3: APPRENDRE (Central 3D Database + Decision Action) [0.55 .. 0.78] ---
+    // --- CHAPTER 3 ---
     const ch3Alpha = smoothstep(0.55, 0.60, p) * (1 - smoothstep(0.75, 0.80, p));
     ch3Group.visible = ch3Alpha > 0.001;
     if (ch3Group.visible) {
       ch3Group.position.y = -(1 - ch3Alpha) * 0.22;
       decisionCardMat.opacity = ch3Alpha;
 
-      // Decision diamond rotates and pulses
       diamondMesh.rotation.y = t * 1.4;
       diamondMesh.rotation.x = t * 0.8;
       diamondHalo.rotation.z = -t * 1.1;
-      diamondMat.opacity = 0.95 * ch3Alpha;
-      diamondHaloMat.opacity = 0.85 * ch3Alpha;
+      diamondMat.opacity = 0.96 * ch3Alpha;
+      diamondHaloMat.opacity = 0.95 * ch3Alpha;
 
-      // 3D Database cylinders breathe & rotate gently
       dbGroup.rotation.y = -0.25 + Math.sin(t * 0.6) * 0.12;
       dbDiscs.forEach((d, idx) => {
         d.tier.position.y = d.baseY + Math.sin(t * 2.0 - idx * 0.8) * 0.035;
         d.ringMat.opacity = (0.75 + 0.25 * Math.sin(t * 3.0 - idx)) * ch3Alpha;
       });
 
-      dbStreamLineMat.opacity = 0.85 * ch3Alpha;
+      dbStreamLineMat.opacity = 0.65 * ch3Alpha;
       dbPackets.forEach((pk) => {
         const u = (t * 0.55 + pk.offset) % 1;
         dbStreamCurve.getPoint(u, _pt);
@@ -1402,7 +1365,7 @@ function init() {
       ch3HudDb.mat.opacity = 0.94 * ch3Alpha;
     }
 
-    // --- CHAPTER 4: SUIVRE (Multi-Step Flow + Paper Tracker Sheet) [0.77 .. 1.00] ---
+    // --- CHAPTER 4 ---
     const ch4Alpha = smoothstep(0.77, 0.82, p);
     ch4Group.visible = ch4Alpha > 0.001;
     if (ch4Group.visible) {
@@ -1411,10 +1374,10 @@ function init() {
       trackerTexMat.opacity = ch4Alpha;
 
       stepNodes.forEach((sn, idx) => {
-        sn.mat.emissiveIntensity = 0.5 + 0.35 * Math.sin(t * 2.8 - idx);
-        sn.mat.opacity = 0.95 * ch4Alpha;
+        sn.mat.emissiveIntensity = 0.45 + 0.35 * Math.sin(t * 2.8 - idx);
+        sn.mat.opacity = 0.94 * ch4Alpha;
       });
-      stepRailMat.opacity = 0.65 * ch4Alpha;
+      stepRailMat.opacity = 0.85 * ch4Alpha;
       ch4Hud.mat.opacity = 0.94 * ch4Alpha;
     }
   }

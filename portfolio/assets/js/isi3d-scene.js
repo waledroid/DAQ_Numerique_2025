@@ -1,27 +1,37 @@
 /* ============================================================
    EDGE VISION — ISI Monitor 3D immersive case study (isi3d-scene.js)
-   A continuous, cinematic WebGL stage scrubbed by page scroll
-   following the exact split-screen architecture & visual language
-   of story-scene.js (3D anchored on the left at x = -1.8, cards on
-   the right, reversible video-scrub feel):
-     0. HERO        — Dual-Camera Stereo Rig & Metric Digital Twin Core
-     1. CALIBRER    — Precision ChArUco & AprilGrid Calibration Stage (Z = 0)
-     2. DÉTECTER    — Logistics Conveyor, Pallet, Carton, Polybag & 3×3 Rack
-     3. TRIANGULER  — DLT SVD Stereo Rays, Metric Zones & 3D Pallet Trajectory
-     4. PUBLIER     — High-Fidelity Industrial AGV Fleet & UDP/MQTT Telemetry
+   Photorealistic studio-lit WebGL stage scrubbed by page scroll
+   (exact split-screen positions at x = -1.8 preserved):
+     0. HERO        — Dual-Camera Stereo Rig & Machined Digital Twin Core
+     1. CALIBRER    — Precision Aluminum ChArUco Calibration Stage (Z = 0)
+     2. DÉTECTER    — Scrolling Conveyor, Euro-Pallet, Parcels & 3×3 Rack
+     3. TRIANGULER  — DLT SVD Stereo Rays, Metric Zones & Pallet Trajectory
+     4. PUBLIER     — High-Fidelity Industrial AGV & isiComms Gateway Mast
    ============================================================ */
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {
+  TOKENS,
+  configurePhotorealRenderer,
+  createStudioEnvironment,
+  addStudioLighting,
+  getSoftGlowTexture,
+  getAnodizedMetalMaps,
+  getBrushedMetalMaps,
+  getPowderCoatMaps,
+  makeTextSprite,
+  addBoltRing,
+  buildContactShadow,
+  buildIndustrialCamera,
+  buildPhotorealEuroPallet,
+  buildPhotorealParcel,
+  buildPhotorealAGV,
+  buildIndustrialFloor,
+  buildPhotorealConveyor,
+} from './pbr-studio.js';
 
-/* ---------- Brand Tokens ------------------------------------- */
-const ACCENT = 0xa3e635;      // site --accent (volt-lime)
-const ACCENT_HEX = '#A3E635';
-const EMERALD = 0x34d399;
-const CYAN = 0x38bdf8;
-const MIST_HEX = '#F2F4F7';
-const FOG_COLOR = 0x050607;
+const { ACCENT, ACCENT_HEX, EMERALD, CYAN, MIST_HEX, FOG_COLOR } = TOKENS;
 
 /* Card reveal windows over scroll progress (disjoint 5 chapters). */
 const CARD_WINDOWS = [
@@ -34,7 +44,6 @@ const CARD_WINDOWS = [
 const CARD_FADE = 0.04;
 const CARD_RISE = 24;
 
-/* ---------- Math Helpers ------------------------------------- */
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 function smoothstep(edge0, edge1, x) {
   if (edge0 === edge1) return x < edge0 ? 0 : 1;
@@ -72,120 +81,31 @@ function init() {
 
   let width = container.clientWidth || window.innerWidth || 1;
   let height = container.clientHeight || window.innerHeight || 1;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height);
-  if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.domElement.style.display = 'block';
-  renderer.domElement.style.width = '100%';
-  renderer.domElement.style.height = '100%';
-  renderer.domElement.setAttribute('aria-hidden', 'true');
+  configurePhotorealRenderer(renderer, width, height);
   container.appendChild(renderer.domElement);
 
-  // Scene + Fog + Studio Environment (matches homepage story-scene.js)
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.038);
+  const STAGE_X = -1.8;
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
-  pmrem.dispose();
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.032);
+  scene.environment = createStudioEnvironment(renderer);
 
   const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
   camera.position.set(0, 1.8, 8.2);
   camera.lookAt(0, 0, 0);
   scene.add(camera);
 
-  // Studio Lighting
-  scene.add(new THREE.AmbientLight(0x161a1f, 1.4));
-  const keyLight = new THREE.DirectionalLight(0xdff0e8, 1.8);
-  keyLight.position.set(6, 9, 7);
-  scene.add(keyLight);
+  addStudioLighting(scene, STAGE_X);
 
-  const rimLight = new THREE.PointLight(ACCENT, 1.4, 35);
-  rimLight.position.set(-5, 3.5, 4);
-  scene.add(rimLight);
-
-  const fillCyan = new THREE.PointLight(CYAN, 0.9, 25);
-  fillCyan.position.set(4, -1, 3);
-  scene.add(fillCyan);
-
-  /* ==========================================================
-     CANVAS TEXTURE HELPERS (Shared HUD & Soft Glow)
-     ========================================================== */
-  function makeTextSprite(lines, opts = {}) {
-    const scale = opts.scale || 0.22;
-    const color = opts.color || ACCENT_HEX;
-    const font = opts.font || '600 36px "JetBrains Mono", monospace';
-    const bg = opts.bg || 'rgba(5, 7, 10, 0.85)';
-    const border = opts.border || 'rgba(163, 230, 53, 0.5)';
-
-    const cv = document.createElement('canvas');
-    let ctx = cv.getContext('2d');
-    ctx.font = font;
-    let maxW = 0;
-    lines.forEach((l) => {
-      const w = ctx.measureText(l).width;
-      if (w > maxW) maxW = w;
-    });
-    cv.width = Math.max(540, Math.ceil(maxW + 76));
-    cv.height = 128 * lines.length;
-    ctx = cv.getContext('2d');
-
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(8, 8, cv.width - 16, cv.height - 16, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, 32, 64 + idx * 100);
-    });
-
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      depthTest: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(scale * (cv.width / cv.height), scale, 1);
-    return { sprite, mat };
-  }
-
-  function makeSoftGlowDisc() {
-    const s = 128;
-    const cv = document.createElement('canvas');
-    cv.width = s;
-    cv.height = s;
-    const ctx = cv.getContext('2d');
-    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.3, 'rgba(163,230,53,0.8)');
-    g.addColorStop(0.7, 'rgba(163,230,53,0.15)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-  const softGlowTexture = makeSoftGlowDisc();
+  const softGlowTexture = getSoftGlowTexture();
+  const anodized = getAnodizedMetalMaps();
+  const brushed = getBrushedMetalMaps();
+  const powder = getPowderCoatMaps();
 
   /* ==========================================================
      BACKGROUND AMBIENCE — Soft Optical Dust
      ========================================================== */
-  const DUST_COUNT = 800;
+  const DUST_COUNT = 650;
   const dustPos = new Float32Array(DUST_COUNT * 3);
   for (let i = 0; i < DUST_COUNT; i++) {
     dustPos[i * 3 + 0] = (Math.random() - 0.5) * 24;
@@ -197,9 +117,9 @@ function init() {
   const dustMat = new THREE.PointsMaterial({
     map: softGlowTexture,
     color: ACCENT,
-    size: 0.12,
+    size: 0.10,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.22,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
@@ -207,63 +127,29 @@ function init() {
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
 
-  // Helper: Reusable Industrial Camera Head Builder
-  function buildCameraUnit(labelStr) {
-    const unit = new THREE.Group();
-    const housing = new THREE.Mesh(
-      new RoundedBoxGeometry(0.42, 0.28, 0.54, 4, 0.03),
-      new THREE.MeshPhysicalMaterial({ color: 0x161b22, metalness: 0.8, roughness: 0.3, clearcoat: 0.3 })
-    );
-    unit.add(housing);
+  const machinedTrimMat = new THREE.MeshPhysicalMaterial({
+    color: 0x9aa6b5,
+    metalness: 0.92,
+    roughness: 0.24,
+    roughnessMap: brushed.roughnessMap,
+    bumpMap: brushed.bumpMap,
+    bumpScale: 0.005,
+  });
 
-    const barrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.13, 0.22, 24),
-      new THREE.MeshPhysicalMaterial({ color: 0x0b0d11, metalness: 0.9, roughness: 0.25 })
-    );
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.z = 0.34;
-    unit.add(barrel);
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.125, 0.012, 8, 24),
-      new THREE.MeshBasicMaterial({ color: ACCENT })
-    );
-    ring.position.z = 0.42;
-    unit.add(ring);
-
-    const { sprite, mat } = makeTextSprite([labelStr], { scale: 0.16, color: MIST_HEX });
-    sprite.position.set(0, 0.34, 0);
-    unit.add(sprite);
-    return { unit, labelMat: mat };
-  }
-
-  // Helper: Reusable Euro-Pallet + Load Builder
-  function buildEuroPallet() {
-    const g = new THREE.Group();
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.82 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.85), woodMat);
-    base.position.y = 0.06;
-    g.add(base);
-
-    const boxMat = new THREE.MeshStandardMaterial({ color: 0xb58957, roughness: 0.8 });
-    const cargo = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.48, 0.72, 4, 0.02), boxMat);
-    cargo.position.y = 0.36;
-    g.add(cargo);
-
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b222c, roughness: 0.5 });
-    for (const sx of [-0.28, 0.28]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.50, 0.74), strapMat);
-      strap.position.set(sx, 0.36, 0);
-      g.add(strap);
-    }
-    return g;
-  }
+  const darkAnodizedMat = new THREE.MeshPhysicalMaterial({
+    color: 0x11151d,
+    metalness: 0.82,
+    roughness: 0.34,
+    roughnessMap: anodized.roughnessMap,
+    bumpMap: anodized.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.35,
+  });
 
   /* ==========================================================
-     CHAPTER 0: HERO — Dual-Camera Stereo Rig & Digital Twin Core
-     Anchored at x = -1.8 to match homepage Chapter 0 framing.
+     CHAPTER 0: HERO — Dual-Camera Stereo Rig & Machined Digital Twin Core
+     Anchored at exact x = -1.8, y = 0.1, z = 0.
      ========================================================== */
-  const STAGE_X = -1.8;
   const ch0Group = new THREE.Group();
   ch0Group.position.set(STAGE_X, 0.1, 0);
   scene.add(ch0Group);
@@ -272,83 +158,104 @@ function init() {
   twinCore.rotation.set(0.12, 0.35, 0);
   ch0Group.add(twinCore);
 
-  // Holographic Isometric Digital Twin Platform
-  const platMesh = new THREE.Mesh(
-    new RoundedBoxGeometry(3.6, 0.14, 2.8, 4, 0.04),
-    new THREE.MeshPhysicalMaterial({ color: 0x0b0e13, metalness: 0.7, roughness: 0.35, clearcoat: 0.4 })
-  );
+  // CNC-machined Dark Anodized Optical Table Platform with Brushed Aluminum Bezel
+  const platMesh = new THREE.Mesh(new RoundedBoxGeometry(3.62, 0.16, 2.82, 4, 0.035), darkAnodizedMat);
   platMesh.position.y = -0.95;
+  platMesh.castShadow = true;
+  platMesh.receiveShadow = true;
   twinCore.add(platMesh);
 
-  const platGrid = new THREE.GridHelper(3.4, 12, ACCENT, 0x1e2631);
-  platGrid.position.y = -0.87;
+  const platBezel = new THREE.Mesh(new RoundedBoxGeometry(3.68, 0.04, 2.88, 3, 0.015), machinedTrimMat);
+  platBezel.position.y = -1.01;
+  twinCore.add(platBezel);
+
+  // Corner mounting hex bolts on optical table
+  for (const bx of [-1.65, 1.65]) {
+    for (const bz of [-1.25, 1.25]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.05, 6), machinedTrimMat);
+      bolt.position.set(bx, -0.86, bz);
+      twinCore.add(bolt);
+    }
+  }
+
+  const platGrid = new THREE.GridHelper(3.4, 12, ACCENT, 0x1e2836);
+  platGrid.position.y = -0.865;
+  platGrid.material.transparent = true;
+  platGrid.material.opacity = 0.45;
   twinCore.add(platGrid);
 
-  // 3D Metric Origin Triad (X / Y / Z = 0) at center of twin platform
+  // Machined 3D Metric Origin Triad (X / Y / Z = 0) with directional arrow cones
   const originGroup = new THREE.Group();
-  originGroup.position.set(0, -0.85, 0);
+  originGroup.position.set(0, -0.84, 0);
   twinCore.add(originGroup);
 
-  const axisGeoX = new THREE.CylinderGeometry(0.02, 0.02, 0.9, 12);
-  const xAxis = new THREE.Mesh(axisGeoX, new THREE.MeshBasicMaterial({ color: ACCENT }));
-  xAxis.rotation.z = -Math.PI / 2;
-  xAxis.position.x = 0.45;
-  originGroup.add(xAxis);
-
-  const yAxis = new THREE.Mesh(axisGeoX, new THREE.MeshBasicMaterial({ color: CYAN }));
-  yAxis.position.y = 0.45;
-  originGroup.add(yAxis);
-
-  const zAxis = new THREE.Mesh(axisGeoX, new THREE.MeshBasicMaterial({ color: EMERALD }));
-  zAxis.rotation.x = Math.PI / 2;
-  zAxis.position.z = 0.45;
-  originGroup.add(zAxis);
+  const makeAxis = (color, rotAxis, rotAngle, offset) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.7,
+      metalness: 0.4,
+      roughness: 0.25,
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.85, 16), mat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.14, 16), mat);
+    const g = new THREE.Group();
+    shaft.position.y = 0.425;
+    tip.position.y = 0.90;
+    g.add(shaft, tip);
+    if (rotAxis === 'z') g.rotation.z = rotAngle;
+    if (rotAxis === 'x') g.rotation.x = rotAngle;
+    return g;
+  };
+  originGroup.add(makeAxis(ACCENT, 'z', -Math.PI / 2));
+  originGroup.add(makeAxis(CYAN, 'y', 0));
+  originGroup.add(makeAxis(EMERALD, 'x', Math.PI / 2));
 
   const originSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.07, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+    new THREE.SphereGeometry(0.068, 20, 20),
+    machinedTrimMat
   );
   originGroup.add(originSphere);
 
-  // Miniature Digital-Twin Racks & Pallet on the Holographic Slab
-  const miniPallet = buildEuroPallet();
+  // Miniature Photorealistic Euro-Pallet on the Optical Slab
+  const miniPallet = buildPhotorealEuroPallet();
   miniPallet.scale.setScalar(0.65);
-  miniPallet.position.set(-0.6, -0.87, 0.3);
+  miniPallet.position.set(-0.6, -0.865, 0.3);
   twinCore.add(miniPallet);
 
   const miniPalletBox = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(0.82, 0.48, 0.65)),
     new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.85 })
   );
-  miniPalletBox.position.set(-0.6, -0.63, 0.3);
+  miniPalletBox.position.set(-0.6, -0.625, 0.3);
   twinCore.add(miniPalletBox);
 
-  // Twin Calibrated RTSP Cameras mounted above the Digital Twin Slab
-  const ch0CamA = buildCameraUnit('cam_a · RTSP SYNC');
+  // Twin Calibrated GigE PoE Cameras mounted above the Digital Twin Slab
+  const ch0CamA = buildIndustrialCamera('cam_a · RTSP SYNC');
   ch0CamA.unit.position.set(-1.35, 1.05, 0.9);
   ch0CamA.unit.lookAt(0, -0.7, 0);
   twinCore.add(ch0CamA.unit);
 
-  const ch0CamB = buildCameraUnit('cam_b · RTSP SYNC');
+  const ch0CamB = buildIndustrialCamera('cam_b · RTSP SYNC');
   ch0CamB.unit.position.set(1.35, 1.05, 0.9);
   ch0CamB.unit.lookAt(0, -0.7, 0);
   twinCore.add(ch0CamB.unit);
 
-  // Converging Stereo Frustum Rays from both cameras to the platform
+  // Converging Stereo Frustum Rays
   const stereoRayPts = [
-    -1.35, 1.05, 0.9,  -0.6, -0.63, 0.3,
-    -1.35, 1.05, 0.9,   0.0, -0.85, 0.0,
-    -1.35, 1.05, 0.9,  -1.2, -0.85, -0.6,
-     1.35, 1.05, 0.9,  -0.6, -0.63, 0.3,
-     1.35, 1.05, 0.9,   0.0, -0.85, 0.0,
-     1.35, 1.05, 0.9,   1.2, -0.85, -0.6,
+    -1.35, 1.05, 0.9, -0.6, -0.63, 0.3,
+    -1.35, 1.05, 0.9,  0.0, -0.84, 0.0,
+    -1.35, 1.05, 0.9, -1.2, -0.84, -0.6,
+     1.35, 1.05, 0.9, -0.6, -0.63, 0.3,
+     1.35, 1.05, 0.9,  0.0, -0.84, 0.0,
+     1.35, 1.05, 0.9,  1.2, -0.84, -0.6,
   ];
   const stereoRayGeo = new THREE.BufferGeometry();
   stereoRayGeo.setAttribute('position', new THREE.Float32BufferAttribute(stereoRayPts, 3));
   const stereoRayMat = new THREE.LineBasicMaterial({
     color: ACCENT,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.52,
     blending: THREE.AdditiveBlending,
   });
   twinCore.add(new THREE.LineSegments(stereoRayGeo, stereoRayMat));
@@ -361,9 +268,8 @@ function init() {
   twinCore.add(ch0Hud);
 
   /* ==========================================================
-     CHAPTER 1: CALIBRER — ChArUco & AprilGrid Calibration Stage
-     Anchored at x = -1.8. High-detail fiducial board, stereo
-     cameras, frustum pyramids & sub-pixel residual HUD.
+     CHAPTER 1: CALIBRER — Precision Aluminum ChArUco Stage
+     Anchored at exact x = -1.8, y = -0.1, z = 0.
      ========================================================== */
   const ch1Group = new THREE.Group();
   ch1Group.position.set(STAGE_X, -0.1, 0);
@@ -372,28 +278,43 @@ function init() {
 
   function makeCharucoTex() {
     const cv = document.createElement('canvas');
-    cv.width = 560;
-    cv.height = 400;
+    cv.width = 1120;
+    cv.height = 800;
     const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#e8e6df';
+    // Anodized white matte ceramic-aluminum target background
+    ctx.fillStyle = '#eceae3';
     ctx.fillRect(0, 0, cv.width, cv.height);
     const cols = 7;
     const rows = 5;
-    const s = 80;
+    const margin = 40;
+    const s = 148;
+    const ox = (cv.width - cols * s) / 2;
+    const oy = (cv.height - rows * s) / 2;
+
+    // Printed calibration specification border
+    ctx.strokeStyle = '#9aa2ad';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 18, cv.width - 36, cv.height - 36);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillText('isiCal TARGET · CHARUCO 7×5 · DICT_5X5 · 120mm · AL-COMPOSITE', 36, cv.height - 12);
+
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const dark = (r + c) % 2 === 0;
-        ctx.fillStyle = dark ? '#101317' : '#e8e6df';
-        ctx.fillRect(c * s, r * s, s, s);
+        const x = ox + c * s;
+        const y = oy + r * s;
+        ctx.fillStyle = dark ? '#0d1015' : '#eceae3';
+        ctx.fillRect(x, y, s, s);
         if (!dark) {
-          ctx.fillStyle = '#101317';
-          const m = 14;
-          ctx.fillRect(c * s + m, r * s + m, s - 2 * m, s - 2 * m);
-          ctx.fillStyle = '#e8e6df';
+          ctx.fillStyle = '#0d1015';
+          const m = 24;
+          ctx.fillRect(x + m, y + m, s - 2 * m, s - 2 * m);
+          ctx.fillStyle = '#eceae3';
           for (let i = 0; i < 3; i++) {
             for (let j = 0; j < 3; j++) {
               if ((i + j + r + c) % 2) {
-                ctx.fillRect(c * s + m + 8 + i * 14, r * s + m + 8 + j * 14, 11, 11);
+                ctx.fillRect(x + m + 16 + i * 25, y + m + 16 + j * 25, 20, 20);
               }
             }
           }
@@ -402,91 +323,109 @@ function init() {
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
   }
 
-  // Calibration Floor Slab (Z = 0)
-  const calFloor = new THREE.Mesh(
-    new RoundedBoxGeometry(4.4, 0.1, 3.4, 4, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x090c10, roughness: 0.7, metalness: 0.2 })
-  );
+  // Calibration Epoxy-Concrete Slab (Z = 0)
+  const calFloor = new THREE.Mesh(new RoundedBoxGeometry(4.4, 0.12, 3.4, 4, 0.03), darkAnodizedMat);
   calFloor.position.y = -1.05;
+  calFloor.receiveShadow = true;
   ch1Group.add(calFloor);
 
   const calGrid = new THREE.GridHelper(4.2, 14, ACCENT, 0x19202a);
-  calGrid.position.y = -0.99;
+  calGrid.position.y = -0.985;
+  calGrid.material.transparent = true;
+  calGrid.material.opacity = 0.4;
   ch1Group.add(calGrid);
 
-  // ChArUco Board tilted slightly for clear 3/4 visibility
+  // Aluminum-Composite ChArUco Calibration Target Plate with Machined Corner Clamps
   const boardGroup = new THREE.Group();
-  boardGroup.position.set(0, -0.82, 0.1);
+  boardGroup.position.set(0, -0.80, 0.1);
   boardGroup.rotation.x = 0.25;
   ch1Group.add(boardGroup);
 
   const boardPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(2.35, 0.06, 1.68),
-    new THREE.MeshStandardMaterial({ color: 0x1e242d, roughness: 0.5, metalness: 0.5 })
+    new RoundedBoxGeometry(2.38, 0.065, 1.70, 3, 0.015),
+    machinedTrimMat
   );
+  boardPlate.castShadow = true;
+  boardPlate.receiveShadow = true;
   boardGroup.add(boardPlate);
 
   const charucoMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.2, 1.56),
-    new THREE.MeshStandardMaterial({ map: makeCharucoTex(), roughness: 0.6 })
+    new THREE.PlaneGeometry(2.26, 1.60),
+    new THREE.MeshStandardMaterial({
+      map: makeCharucoTex(),
+      roughness: 0.72,
+      metalness: 0.04,
+    })
   );
   charucoMesh.rotation.x = -Math.PI / 2;
-  charucoMesh.position.y = 0.035;
+  charucoMesh.position.y = 0.036;
+  charucoMesh.receiveShadow = true;
   boardGroup.add(charucoMesh);
 
-  // Glowing Detected Saddle Points on the ChArUco Board
+  // 4 Corner precision stainless clamping bolts on target plate
+  for (const bx of [-1.08, 1.08]) {
+    for (const bz of [-0.74, 0.74]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 6), machinedTrimMat);
+      bolt.position.set(bx, 0.01, bz);
+      boardGroup.add(bolt);
+    }
+  }
+
+  // Detected sub-pixel saddle points
   const cornerPts = [];
   for (let r = -1.5; r <= 1.5; r += 1) {
     for (let c = -2.5; c <= 2.5; c += 1) {
-      cornerPts.push(c * 0.31, 0.05, r * 0.31);
+      cornerPts.push(c * 0.30, 0.055, r * 0.30);
     }
   }
   const cornerGeo = new THREE.BufferGeometry();
   cornerGeo.setAttribute('position', new THREE.Float32BufferAttribute(cornerPts, 3));
-  const cornerPoints = new THREE.Points(
-    cornerGeo,
-    new THREE.PointsMaterial({
-      map: softGlowTexture,
-      color: ACCENT,
-      size: 0.16,
-      transparent: true,
-      opacity: 0.95,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
+  boardGroup.add(
+    new THREE.Points(
+      cornerGeo,
+      new THREE.PointsMaterial({
+        map: softGlowTexture,
+        color: ACCENT,
+        size: 0.15,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    )
   );
-  boardGroup.add(cornerPoints);
 
-  // Two Calibrated Cameras projecting frustums onto the ChArUco board
-  const calCamA = buildCameraUnit('cam_a · K, D, R, t');
+  // Two Photorealistic GigE Cameras projecting frustums onto the ChArUco board
+  const calCamA = buildIndustrialCamera('cam_a · K, D, R, t');
   calCamA.unit.position.set(-1.55, 1.25, 0.6);
   calCamA.unit.lookAt(0, -0.82, 0.1);
   ch1Group.add(calCamA.unit);
 
-  const calCamB = buildCameraUnit('cam_b · K, D, R, t');
+  const calCamB = buildIndustrialCamera('cam_b · K, D, R, t');
   calCamB.unit.position.set(1.55, 1.25, 0.6);
   calCamB.unit.lookAt(0, -0.82, 0.1);
   ch1Group.add(calCamB.unit);
 
   const calFrustumPts = [
-    -1.55, 1.25, 0.6,  -1.1, -0.65, -0.6,
-    -1.55, 1.25, 0.6,   1.1, -0.65, -0.6,
-    -1.55, 1.25, 0.6,   1.1, -0.95,  0.85,
-    -1.55, 1.25, 0.6,  -1.1, -0.95,  0.85,
-     1.55, 1.25, 0.6,  -1.1, -0.65, -0.6,
-     1.55, 1.25, 0.6,   1.1, -0.65, -0.6,
-     1.55, 1.25, 0.6,   1.1, -0.95,  0.85,
-     1.55, 1.25, 0.6,  -1.1, -0.95,  0.85,
+    -1.55, 1.25, 0.6, -1.1, -0.65, -0.6,
+    -1.55, 1.25, 0.6,  1.1, -0.65, -0.6,
+    -1.55, 1.25, 0.6,  1.1, -0.95,  0.85,
+    -1.55, 1.25, 0.6, -1.1, -0.95,  0.85,
+     1.55, 1.25, 0.6, -1.1, -0.65, -0.6,
+     1.55, 1.25, 0.6,  1.1, -0.65, -0.6,
+     1.55, 1.25, 0.6,  1.1, -0.95,  0.85,
+     1.55, 1.25, 0.6, -1.1, -0.95,  0.85,
   ];
   const calFrustumGeo = new THREE.BufferGeometry();
   calFrustumGeo.setAttribute('position', new THREE.Float32BufferAttribute(calFrustumPts, 3));
   const calFrustumMat = new THREE.LineBasicMaterial({
     color: ACCENT,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.44,
     blending: THREE.AdditiveBlending,
   });
   ch1Group.add(new THREE.LineSegments(calFrustumGeo, calFrustumMat));
@@ -499,64 +438,40 @@ function init() {
   ch1Group.add(resHud);
 
   /* ==========================================================
-     CHAPTER 2: DÉTECTER — Conveyor, Pallet, Carton, Polybag & 3×3 Rack
-     Matches the homepage Chapter 1 layout & scale at x = -1.8.
+     CHAPTER 2: DÉTECTER — Scrolling Conveyor, Euro-Pallet,
+     Photorealistic Parcels & Industrial 3×3 Warehouse Rack
+     Exact positions preserved around x = -1.8.
      ========================================================== */
   const ch2Group = new THREE.Group();
   ch2Group.visible = false;
   scene.add(ch2Group);
 
-  const ch2Floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 10),
-    new THREE.MeshStandardMaterial({ color: 0x080a0e, roughness: 0.55, metalness: 0.25 })
-  );
-  ch2Floor.rotation.x = -Math.PI / 2;
-  ch2Floor.position.set(STAGE_X, -1.2, 0);
-  ch2Group.add(ch2Floor);
+  ch2Group.add(buildIndustrialFloor(11, STAGE_X, -1.2, 0));
 
-  const ch2Grid = new THREE.GridHelper(9, 14, 0x1f2732, 0x10151c);
-  ch2Grid.position.set(STAGE_X, -1.19, 0);
+  const ch2Grid = new THREE.GridHelper(9, 14, 0x222c38, 0x10151c);
+  ch2Grid.position.set(STAGE_X, -1.192, 0);
+  ch2Grid.material.transparent = true;
+  ch2Grid.material.opacity = 0.26;
   ch2Group.add(ch2Grid);
 
-  // 1. Elevated Conveyor on Left Side of Cell (x = -2.65)
+  // 1. Elevated Photorealistic Conveyor on Left Side of Cell (x = -2.65)
   const BELT_Y = -0.48;
   const BELT_LEN = 6.6;
   const BELT_W = 0.85;
-  const convGroup = new THREE.Group();
+  const ch2Conv = buildPhotorealConveyor({
+    beltY: BELT_Y,
+    floorY: -1.2,
+    beltLen: BELT_LEN,
+    beltW: BELT_W,
+    railColor: 0x242c38,
+  });
+  const convGroup = ch2Conv.group;
   convGroup.position.set(STAGE_X - 0.85, 0, 0);
   ch2Group.add(convGroup);
 
-  const beltMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(BELT_W, 0.06, BELT_LEN),
-    new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.75, metalness: 0.15 })
-  );
-  beltMesh.position.y = BELT_Y;
-  convGroup.add(beltMesh);
-
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.4, metalness: 0.7 });
-  for (const rx of [-BELT_W / 2 - 0.04, BELT_W / 2 + 0.04]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.13, BELT_LEN), railMat);
-    rail.position.set(rx, BELT_Y + 0.07, 0);
-    convGroup.add(rail);
-  }
-
-  const rollerMat = new THREE.MeshStandardMaterial({ color: 0x47515c, roughness: 0.3, metalness: 0.8 });
-  const rollerGeo = new THREE.CylinderGeometry(0.05, 0.05, BELT_W + 0.04, 14);
-  const ch2Rollers = [];
-  for (let z = -BELT_LEN / 2 + 0.4; z <= BELT_LEN / 2 - 0.4; z += 0.8) {
-    const r = new THREE.Mesh(rollerGeo, rollerMat);
-    r.rotation.z = Math.PI / 2;
-    r.position.set(0, BELT_Y - 0.06, z);
-    convGroup.add(r);
-    ch2Rollers.push(r);
-  }
-
-  // Flowing Carton & Polybag on the Conveyor
-  const cartonMat = new THREE.MeshStandardMaterial({ color: 0xb58957, roughness: 0.85 });
-  const polybagMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.45, metalness: 0.2 });
-
-  const meshCarton = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.34, 0.60, 4, 0.02), cartonMat);
-  const meshPoly = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.20, 0.56, 4, 0.04), polybagMat);
+  // Photorealistic Flowing Carton & Crinkled Polybag
+  const meshCarton = buildPhotorealParcel('carton', [0.52, 0.34, 0.60], 0);
+  const meshPoly = buildPhotorealParcel('polybag', [0.48, 0.20, 0.56], 1);
 
   const ch2Parcels = [
     { mesh: meshCarton, baseZ: 0.0, label: 'carton 0.97 [YOLO26-seg]', dims: [0.58, 0.40, 0.66] },
@@ -578,59 +493,127 @@ function init() {
     pItem.mesh.add(sprite);
   });
 
-  // 2. Floor Euro-Pallet with 3D Detection Box (x = -1.05, z = 0.6)
+  // 2. Floor Slatted Euro-Pallet with 3D Detection Box (x = -1.05, z = 0.6)
   const ch2PalletGroup = new THREE.Group();
   ch2PalletGroup.position.set(STAGE_X + 0.75, -1.2, 0.6);
   ch2Group.add(ch2PalletGroup);
-  ch2PalletGroup.add(buildEuroPallet());
+  ch2PalletGroup.add(buildPhotorealEuroPallet());
 
   const palBoxMat = new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.9 });
   const palBox = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 0.68, 0.95)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.22, 0.68, 0.96)),
     palBoxMat
   );
   palBox.position.y = 0.34;
   ch2PalletGroup.add(palBox);
 
-  const { sprite: palHud, mat: palHudMat } = makeTextSprite(['palette 0.98 · mAP 0.977'], { scale: 0.17 });
-  palHud.position.set(0, 0.85, 0);
+  const { sprite: palHud, mat: palHudMat } = makeTextSprite(['palette 0.98 · mAP 0.977'], {
+    scale: 0.17,
+  });
+  palHud.position.set(0, 0.86, 0);
   ch2PalletGroup.add(palHud);
 
-  // 3. 3×3 Smart Rack (Étagère eta_1 · vide / plein with 15-vote live flip)
+  // 3. Photorealistic 3×3 Industrial Warehouse Rack (Étagère eta_1 · vide / plein)
   const etagere = new THREE.Group();
   etagere.position.set(STAGE_X + 0.75, -1.2, -1.4);
   etagere.rotation.y = -0.25;
   ch2Group.add(etagere);
 
-  const rackPostMat = new THREE.MeshStandardMaterial({ color: 0x262e38, roughness: 0.7 });
-  const rackPostGeo = new THREE.BoxGeometry(0.07, 2.0, 0.07);
-  for (const ex of [-0.85, 0.85]) {
+  // Authentic powder-coated industrial blue-slate uprights & orange safety load beams!
+  const rackUprightMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1d344d,
+    metalness: 0.62,
+    roughness: 0.38,
+    bumpMap: powder.bumpMap,
+    bumpScale: 0.005,
+    clearcoat: 0.25,
+  });
+  const rackBeamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd96b27,
+    metalness: 0.35,
+    roughness: 0.42,
+    bumpMap: powder.bumpMap,
+    bumpScale: 0.005,
+    clearcoat: 0.3,
+  });
+  const rackDeckMat = new THREE.MeshStandardMaterial({
+    color: 0x5f6b7a,
+    metalness: 0.85,
+    roughness: 0.34,
+    bumpMap: brushed.bumpMap,
+    bumpScale: 0.005,
+  });
+
+  const rackPostGeo = new RoundedBoxGeometry(0.075, 2.02, 0.075, 2, 0.01);
+  for (const ex of [-0.86, 0.86]) {
     for (const ez of [-0.28, 0.28]) {
-      const post = new THREE.Mesh(rackPostGeo, rackPostMat);
-      post.position.set(ex, 1.0, ez);
+      const post = new THREE.Mesh(rackPostGeo, rackUprightMat);
+      post.position.set(ex, 1.01, ez);
+      post.castShadow = true;
       etagere.add(post);
+
+      // Welded steel baseplate bolted to floor
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.13), machinedTrimMat);
+      foot.position.set(ex, 0.012, ez);
+      etagere.add(foot);
+    }
+    // Diagonal side bracing struts
+    for (const sy of [0.45, 1.25]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.56), rackUprightMat);
+      strut.position.set(ex, sy, 0);
+      etagere.add(strut);
     }
   }
+
   const CELL_X = [-0.52, 0, 0.52];
   const CELL_Y = [0.42, 0.98, 1.54];
   for (const cy of CELL_Y) {
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.04, 0.6), rackPostMat);
-    shelf.position.set(0, cy - 0.25, 0);
-    etagere.add(shelf);
+    // Front & rear orange load beams
+    for (const bz of [-0.28, 0.28]) {
+      const beam = new THREE.Mesh(new RoundedBoxGeometry(1.78, 0.065, 0.045, 2, 0.008), rackBeamMat);
+      beam.position.set(0, cy - 0.25, bz);
+      beam.castShadow = true;
+      etagere.add(beam);
+    }
+    // Galvanized steel shelf decking
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.024, 0.54), rackDeckMat);
+    deck.position.set(0, cy - 0.22, 0);
+    deck.receiveShadow = true;
+    etagere.add(deck);
   }
+
   const CELL_FILLED = [1, 0, 1, 1, 1, 0, 0, 1, 0];
   const etaCells = [];
-  const etaBoxGeo = new RoundedBoxGeometry(0.36, 0.32, 0.36, 2, 0.02);
-  const etaBinMat = new THREE.MeshStandardMaterial({ color: 0x3b4654, roughness: 0.75 });
+  const kltBinMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2c3c4f,
+    roughness: 0.42,
+    metalness: 0.14,
+    bumpMap: anodized.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.25,
+  });
+  const kltLabelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
   const cellFillGeo = new THREE.PlaneGeometry(0.44, 0.44);
+
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       const idx = r * 3 + c;
       const cx = CELL_X[c];
       const cyy = CELL_Y[r];
-      const box = new THREE.Mesh(etaBoxGeo, etaBinMat);
-      box.position.set(cx, cyy - 0.06, 0);
-      etagere.add(box);
+
+      // Detailed molded KLT Euro-bin with top rim & white front SKU card
+      const binGrp = new THREE.Group();
+      binGrp.position.set(cx, cyy - 0.06, 0);
+      const binBody = new THREE.Mesh(new RoundedBoxGeometry(0.37, 0.30, 0.38, 3, 0.02), kltBinMat);
+      binBody.castShadow = true;
+      binGrp.add(binBody);
+      const binRim = new THREE.Mesh(new RoundedBoxGeometry(0.39, 0.035, 0.40, 2, 0.008), kltBinMat);
+      binRim.position.y = 0.14;
+      binGrp.add(binRim);
+      const skuTag = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.08), kltLabelMat);
+      skuTag.position.set(0, 0.02, 0.193);
+      binGrp.add(skuTag);
+      etagere.add(binGrp);
 
       const fillMat = new THREE.MeshBasicMaterial({
         color: ACCENT,
@@ -640,45 +623,46 @@ function init() {
         depthWrite: false,
       });
       const fill = new THREE.Mesh(cellFillGeo, fillMat);
-      fill.position.set(cx, cyy, 0.31);
+      fill.position.set(cx, cyy, 0.315);
       etagere.add(fill);
-      etaCells.push({ idx, box, fillMat, filled: CELL_FILLED[idx] === 1 });
+      etaCells.push({ idx, box: binGrp, fillMat, filled: CELL_FILLED[idx] === 1 });
     }
   }
-  const { sprite: etaHud, mat: etaHudMat } = makeTextSprite(['eta_1 · 3×3 · VIDE / PLEIN'], { scale: 0.16 });
-  etaHud.position.set(0, 2.2, 0);
+
+  const rackShadow = buildContactShadow(2.1, 0.95, 0.72);
+  rackShadow.position.y = 0.005;
+  etagere.add(rackShadow);
+
+  const { sprite: etaHud, mat: etaHudMat } = makeTextSprite(['eta_1 · 3×3 · VIDE / PLEIN'], {
+    scale: 0.16,
+  });
+  etaHud.position.set(0, 2.22, 0);
   etagere.add(etaHud);
 
   /* ==========================================================
      CHAPTER 3: TRIANGULER & SUIVRE — Metric Zones, DLT SVD Rays
-     & Tracked Pallet Trajectory anchored at x = -1.8.
+     & Tracked Euro-Pallet Trajectory anchored at x = -1.8.
      ========================================================== */
   const ch3Group = new THREE.Group();
   ch3Group.position.set(STAGE_X, -0.1, 0);
   ch3Group.visible = false;
   scene.add(ch3Group);
 
-  const ch3Floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 10),
-    new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.7, metalness: 0.2 })
-  );
-  ch3Floor.rotation.x = -Math.PI / 2;
-  ch3Floor.position.y = -1.1;
-  ch3Group.add(ch3Floor);
+  ch3Group.add(buildIndustrialFloor(11, 0, -1.1, 0));
 
-  const ch3Grid = new THREE.GridHelper(8, 16, ACCENT, 0x161c24);
-  ch3Grid.position.y = -1.09;
+  const ch3Grid = new THREE.GridHelper(8, 16, ACCENT, 0x161e28);
+  ch3Grid.position.y = -1.092;
   ch3Grid.material.transparent = true;
-  ch3Grid.material.opacity = 0.45;
+  ch3Grid.material.opacity = 0.32;
   ch3Group.add(ch3Grid);
 
   function buildMetricZone(x, z, w, d, title) {
     const pts = [
-      new THREE.Vector3(x - w / 2, -1.07, z - d / 2),
-      new THREE.Vector3(x + w / 2, -1.07, z - d / 2),
-      new THREE.Vector3(x + w / 2, -1.07, z + d / 2),
-      new THREE.Vector3(x - w / 2, -1.07, z + d / 2),
-      new THREE.Vector3(x - w / 2, -1.07, z - d / 2),
+      new THREE.Vector3(x - w / 2, -1.072, z - d / 2),
+      new THREE.Vector3(x + w / 2, -1.072, z - d / 2),
+      new THREE.Vector3(x + w / 2, -1.072, z + d / 2),
+      new THREE.Vector3(x - w / 2, -1.072, z + d / 2),
+      new THREE.Vector3(x - w / 2, -1.072, z - d / 2),
     ];
     const geo = new THREE.BufferGeometry().setFromPoints(pts);
     const mat = new THREE.LineDashedMaterial({
@@ -692,6 +676,20 @@ function init() {
     line.computeLineDistances();
     ch3Group.add(line);
 
+    // Subtle translucent floor zone pad
+    const pad = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({
+        color: ACCENT,
+        transparent: true,
+        opacity: 0.045,
+        depthWrite: false,
+      })
+    );
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(x, -1.084, z);
+    ch3Group.add(pad);
+
     const { sprite, mat: lMat } = makeTextSprite([title], { scale: 0.15, color: MIST_HEX });
     sprite.position.set(x, -0.85, z + d / 2 + 0.15);
     ch3Group.add(sprite);
@@ -700,39 +698,39 @@ function init() {
   const zoneA = buildMetricZone(-1.05, 0.35, 1.75, 1.5, 'ZONE 1 · STOCK');
   const zoneB = buildMetricZone(1.05, -0.25, 1.75, 1.5, 'ZONE 2 · TRANSIT');
 
-  // Stereo cameras on top left/right of Chapter 3 stage
-  const triCamA = buildCameraUnit('cam_a · DLT SVD');
+  // Stereo GigE PoE Cameras
+  const triCamA = buildIndustrialCamera('cam_a · DLT SVD');
   triCamA.unit.position.set(-1.7, 1.45, -1.1);
   triCamA.unit.lookAt(0, -0.8, 0);
   ch3Group.add(triCamA.unit);
 
-  const triCamB = buildCameraUnit('cam_b · DLT SVD');
+  const triCamB = buildIndustrialCamera('cam_b · DLT SVD');
   triCamB.unit.position.set(1.7, 1.45, -1.1);
   triCamB.unit.lookAt(0, -0.8, 0);
   ch3Group.add(triCamB.unit);
 
-  // Metric Trajectory Curve & Moving Tracked Pallet
+  // Metric Trajectory Curve & Moving Tracked Euro-Pallet
   const trackCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-1.25, -1.08, 0.65),
     new THREE.Vector3(-0.35, -1.08, 0.25),
     new THREE.Vector3(0.45, -1.08, -0.10),
     new THREE.Vector3(1.15, -1.08, -0.35),
   ]);
-  const curvePts = trackCurve.getPoints(60);
-  const curveGeo = new THREE.BufferGeometry().setFromPoints(curvePts);
-  const curveLine = new THREE.Line(
-    curveGeo,
-    new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.75 })
+  const curveGeo = new THREE.BufferGeometry().setFromPoints(trackCurve.getPoints(60));
+  ch3Group.add(
+    new THREE.Line(
+      curveGeo,
+      new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.8 })
+    )
   );
-  ch3Group.add(curveLine);
 
   const trackedPallet = new THREE.Group();
-  const palMesh = buildEuroPallet();
+  const palMesh = buildPhotorealEuroPallet();
   palMesh.scale.setScalar(0.8);
   trackedPallet.add(palMesh);
 
   const trBox = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.96, 0.56, 0.76)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.98, 0.56, 0.78)),
     new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.95 })
   );
   trBox.position.y = 0.28;
@@ -742,11 +740,11 @@ function init() {
     ['Track3D #7 · ByteTrack', 'X 2.62 m · Y 0.31 m · Z 0.00 m'],
     { scale: 0.2 }
   );
-  trHud.position.set(0, 0.92, 0);
+  trHud.position.set(0, 0.94, 0);
   trackedPallet.add(trHud);
   ch3Group.add(trackedPallet);
 
-  // Dynamic DLT Triangulation Rays from triCamA & triCamB to trackedPallet
+  // Dynamic DLT Triangulation Rays
   const dltRayGeo = new THREE.BufferGeometry();
   dltRayGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
   const dltRayMat = new THREE.LineBasicMaterial({
@@ -755,183 +753,159 @@ function init() {
     opacity: 0.85,
     blending: THREE.AdditiveBlending,
   });
-  const dltRays = new THREE.LineSegments(dltRayGeo, dltRayMat);
-  ch3Group.add(dltRays);
+  ch3Group.add(new THREE.LineSegments(dltRayGeo, dltRayMat));
 
   const triApex = new THREE.Mesh(
-    new THREE.SphereGeometry(0.07, 16, 16),
-    new THREE.MeshBasicMaterial({ color: ACCENT })
+    new THREE.SphereGeometry(0.068, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: ACCENT,
+      emissive: ACCENT,
+      emissiveIntensity: 1.4,
+    })
   );
   ch3Group.add(triApex);
 
   /* ==========================================================
      CHAPTER 4: PUBLIER — High-Fidelity Industrial AGV Fleet
-     & isiComms UDP/MQTT Gateway Pylon anchored at x = -1.8.
+     & isiComms Industrial Edge Gateway Mast at x = -1.8.
      ========================================================== */
   const ch4Group = new THREE.Group();
   ch4Group.position.set(STAGE_X, -0.1, 0);
   ch4Group.visible = false;
   scene.add(ch4Group);
 
-  const ch4Floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 10),
-    new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.6, metalness: 0.25 })
-  );
-  ch4Floor.rotation.x = -Math.PI / 2;
-  ch4Floor.position.y = -1.1;
-  ch4Group.add(ch4Floor);
+  ch4Group.add(buildIndustrialFloor(11, 0, -1.1, 0));
 
-  const ch4Grid = new THREE.GridHelper(8, 16, 0x1f2732, 0x10151c);
-  ch4Grid.position.y = -1.09;
+  const ch4Grid = new THREE.GridHelper(8, 16, 0x222c38, 0x10151c);
+  ch4Grid.position.y = -1.092;
+  ch4Grid.material.transparent = true;
+  ch4Grid.material.opacity = 0.26;
   ch4Group.add(ch4Grid);
 
-  // Dashed AGV Guide Track
   const agvLaneGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-0.4, -1.07, -3.2),
-    new THREE.Vector3(-0.4, -1.07, 2.8),
+    new THREE.Vector3(-0.4, -1.072, -3.2),
+    new THREE.Vector3(-0.4, -1.072, 2.8),
   ]);
   const agvLane = new THREE.Line(
     agvLaneGeo,
-    new THREE.LineDashedMaterial({ color: ACCENT, dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.75 })
+    new THREE.LineDashedMaterial({
+      color: ACCENT,
+      dashSize: 0.25,
+      gapSize: 0.15,
+      transparent: true,
+      opacity: 0.75,
+    })
   );
   agvLane.computeLineDistances();
   ch4Group.add(agvLane);
 
-  // High-Fidelity Industrial AGV
-  const agvGroup = new THREE.Group();
+  // Photorealistic Industrial AGV
+  const agv4 = buildPhotorealAGV({ length: 1.95, width: 1.08, height: 0.42 });
+  const agvGroup = agv4.agvGroup;
   agvGroup.position.set(-0.4, -1.1, 0);
   ch4Group.add(agvGroup);
 
-  const AGV_L = 1.95;
-  const AGV_W = 1.08;
-  const AGV_H = 0.42;
-
-  const agvBodyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf59e0b,
-    metalness: 0.4,
-    roughness: 0.36,
-    clearcoat: 0.35,
-  });
-  const agvChassis = new THREE.Mesh(new RoundedBoxGeometry(AGV_W, AGV_H, AGV_L, 4, 0.06), agvBodyMat);
-  agvChassis.position.y = AGV_H / 2 + 0.1;
-  agvGroup.add(agvChassis);
-
-  const agvBumperMat = new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.7 });
-  for (const bz of [-AGV_L / 2 + 0.06, AGV_L / 2 - 0.06]) {
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(AGV_W + 0.04, 0.16, 0.12), agvBumperMat);
-    bumper.position.set(0, 0.20, bz);
-    agvGroup.add(bumper);
-  }
-
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.85 });
-  const wheelHubMat = new THREE.MeshStandardMaterial({ color: 0x3d4652, roughness: 0.4, metalness: 0.7 });
-  const wheelR = 0.16;
-  const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, 0.12, 20);
-  const hubGeo = new THREE.CylinderGeometry(wheelR * 0.4, wheelR * 0.4, 0.13, 16);
-  const agvWheels = [];
-  for (const wx of [-AGV_W / 2 + 0.02, AGV_W / 2 - 0.02]) {
-    for (const wz of [-AGV_L / 2 + 0.38, AGV_L / 2 - 0.38]) {
-      const whGroup = new THREE.Group();
-      whGroup.position.set(wx, wheelR, wz);
-      const tire = new THREE.Mesh(wheelGeo, wheelMat);
-      tire.rotation.z = Math.PI / 2;
-      whGroup.add(tire);
-      const hub = new THREE.Mesh(hubGeo, wheelHubMat);
-      hub.rotation.z = Math.PI / 2;
-      whGroup.add(hub);
-      agvGroup.add(whGroup);
-      agvWheels.push(tire);
-    }
-  }
-
-  const agvLidar = new THREE.Mesh(
-    new THREE.BoxGeometry(AGV_W * 0.75, 0.04, 0.06),
-    new THREE.MeshBasicMaterial({ color: ACCENT })
-  );
-  agvLidar.position.set(0, 0.36, AGV_L / 2 + 0.02);
-  agvGroup.add(agvLidar);
-
-  const agvCargo = new THREE.Group();
-  agvCargo.position.set(0, AGV_H + 0.12, 0);
-  agvGroup.add(agvCargo);
-
-  const agvPallet = new THREE.Mesh(
-    new THREE.BoxGeometry(AGV_W * 0.85, 0.08, AGV_L * 0.75),
-    new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.8 })
-  );
-  agvPallet.position.y = 0.04;
-  agvCargo.add(agvPallet);
-
-  const agvContainer = new THREE.Mesh(
-    new RoundedBoxGeometry(AGV_W * 0.75, 0.46, AGV_L * 0.65, 4, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x22303c, roughness: 0.5, metalness: 0.4 })
-  );
-  agvContainer.position.y = 0.31;
-  agvCargo.add(agvContainer);
-
-  const agvBeacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.04, 0.08, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffaa00 })
-  );
-  agvBeacon.position.set(0, 0.58, 0);
-  agvCargo.add(agvBeacon);
-
   const agvBBox = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(AGV_W + 0.14, AGV_H + 0.74, AGV_L + 0.14)),
+    new THREE.EdgesGeometry(
+      new THREE.BoxGeometry(agv4.AGV_W + 0.14, agv4.AGV_H + 0.76, agv4.AGV_L + 0.14)
+    ),
     new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.85 })
   );
-  agvBBox.position.y = (AGV_H + 0.74) / 2;
+  agvBBox.position.y = (agv4.AGV_H + 0.76) / 2;
   agvGroup.add(agvBBox);
 
   const { sprite: agvHud, mat: agvHudMat } = makeTextSprite(
     ['AGV FLEET #4 · UDP / MQTT', 'MÉDIANE 40.3 ms · QoS 1'],
     { scale: 0.2 }
   );
-  agvHud.position.set(0, AGV_H + 0.95, 0);
+  agvHud.position.set(0, agv4.AGV_H + 0.98, 0);
   agvGroup.add(agvHud);
 
-  // isiComms Gateway Pylon & Streaming UDP/MQTT Pulses
+  // Industrial isiComms Edge Gateway Mast + IP65 Finned Enclosure + MIMO Antennas
   const gateway = new THREE.Group();
   gateway.position.set(1.25, -1.1, -0.9);
   ch4Group.add(gateway);
 
-  const gwPylon = new THREE.Mesh(
-    new RoundedBoxGeometry(0.28, 2.1, 0.28, 4, 0.03),
-    new THREE.MeshPhysicalMaterial({ color: 0x1c222b, metalness: 0.7, roughness: 0.35 })
-  );
-  gwPylon.position.y = 1.05;
-  gateway.add(gwPylon);
+  // Heavy bolted floor flange
+  const gwBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 24), darkAnodizedMat);
+  gwBase.position.y = 0.04;
+  gateway.add(gwBase);
+  addBoltRing(gateway, 0.20, 6, 0.09, 'y', 0.018, machinedTrimMat);
+
+  // Brushed stainless vertical mast column
+  const gwPole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.05, 24), machinedTrimMat);
+  gwPole.position.y = 1.05;
+  gwPole.castShadow = true;
+  gateway.add(gwPole);
+
+  // IP65 Industrial Edge Gateway Box mounted mid-mast
+  const gwBox = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.54, 0.30, 4, 0.03), darkAnodizedMat);
+  gwBox.position.set(0, 1.25, 0.12);
+  gwBox.castShadow = true;
+  gateway.add(gwBox);
+
+  // Telemetry status LEDs on front face of gateway box
+  for (let i = 0; i < 3; i++) {
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 10, 10),
+      new THREE.MeshBasicMaterial({ color: i === 0 ? ACCENT : i === 1 ? EMERALD : CYAN })
+    );
+    led.position.set(-0.09 + i * 0.09, 1.40, 0.275);
+    gateway.add(led);
+  }
+
+  // Dual high-gain industrial RF/Wi-Fi MIMO antennas on top
+  for (const ax of [-0.14, 0.14]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.42, 12), darkAnodizedMat);
+    ant.position.set(ax, 2.22, 0);
+    gateway.add(ant);
+  }
 
   const gwBeacon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 16, 16),
-    new THREE.MeshBasicMaterial({ color: ACCENT })
+    new THREE.SphereGeometry(0.095, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: ACCENT,
+      emissive: ACCENT,
+      emissiveIntensity: 1.4,
+      roughness: 0.15,
+    })
   );
-  gwBeacon.position.y = 2.2;
+  gwBeacon.position.y = 2.15;
   gateway.add(gwBeacon);
 
-  const { sprite: gwHud, mat: gwHudMat } = makeTextSprite(
-    ['isiComms · BROKER MQTT / UDP'],
-    { scale: 0.17, color: MIST_HEX }
-  );
-  gwHud.position.set(0, 2.55, 0);
+  const gwShadow = buildContactShadow(0.75, 0.75, 0.65);
+  gwShadow.position.y = 0.005;
+  gateway.add(gwShadow);
+
+  const { sprite: gwHud, mat: gwHudMat } = makeTextSprite(['isiComms · BROKER MQTT / UDP'], {
+    scale: 0.17,
+    color: MIST_HEX,
+  });
+  gwHud.position.set(0, 2.62, 0);
   gateway.add(gwHud);
 
   const pulseArc = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(1.25, 1.1, -0.9),
+    new THREE.Vector3(1.25, 1.05, -0.9),
     new THREE.Vector3(0.4, 1.65, -0.3),
     new THREE.Vector3(-0.4, 0.1, 0.0)
   );
   const pulses = [];
-  const pulseGeo = new THREE.SphereGeometry(0.065, 12, 12);
+  const pulseGeo = new THREE.SphereGeometry(0.06, 14, 14);
   for (let i = 0; i < 4; i++) {
-    const pMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.9 });
+    const pMat = new THREE.MeshStandardMaterial({
+      color: ACCENT,
+      emissive: ACCENT,
+      emissiveIntensity: 1.6,
+      transparent: true,
+      opacity: 0.92,
+    });
     const pMesh = new THREE.Mesh(pulseGeo, pMat);
     ch4Group.add(pMesh);
     pulses.push({ mesh: pMesh, off: i / 4 });
   }
 
   /* ==========================================================
-     CAMERA RIG — Anchored on the Left (matches story-scene.js)
+     CAMERA RIG — Exact keyframes preserved
      ========================================================== */
   const CAMERA_KEYS = [
     { at: 0.00, pos: new THREE.Vector3(0, 0.85, 7.6), look: new THREE.Vector3(0, -0.05, 0) },
@@ -954,12 +928,9 @@ function init() {
     camera.position.lerpVectors(kA.pos, kB.pos, t);
     _camLook.lerpVectors(kA.look, kB.look, t);
 
-    // Exact homepage split-screen camera offset:
-    // Looking at x = 0.6 frames 3D models at x = -1.8 cleanly in the left half.
     const camX = mqMd.matches ? 0.6 : STAGE_X;
     camera.position.x = camX;
     _camLook.x = camX;
-
     camera.lookAt(_camLook);
   }
 
@@ -987,10 +958,16 @@ function init() {
     for (const c of cards) {
       const cl = c.el.classList;
       let t = '';
-      if (cl.contains('-translate-x-1/2') || (wide && (cl.contains('sm:-translate-x-1/2') || cl.contains('md:-translate-x-1/2')))) {
+      if (
+        cl.contains('-translate-x-1/2') ||
+        (wide && (cl.contains('sm:-translate-x-1/2') || cl.contains('md:-translate-x-1/2')))
+      ) {
         t += 'translateX(-50%) ';
       }
-      if (cl.contains('-translate-y-1/2') || (wide && (cl.contains('sm:-translate-y-1/2') || cl.contains('md:-translate-y-1/2')))) {
+      if (
+        cl.contains('-translate-y-1/2') ||
+        (wide && (cl.contains('sm:-translate-y-1/2') || cl.contains('md:-translate-y-1/2')))
+      ) {
         t += 'translateY(-50%) ';
       }
       c.base = t;
@@ -1006,7 +983,7 @@ function init() {
       if (k === 0 && c.lastK === 0) continue;
       c.lastK = k;
       c.el.style.opacity = k;
-      c.el.style.transform = c.base + 'translateY(' + ((1 - k) * CARD_RISE) + 'px)';
+      c.el.style.transform = c.base + 'translateY(' + (1 - k) * CARD_RISE + 'px)';
       const live = k > 0.5;
       if (live !== c.live) {
         c.el.classList.toggle('is-live', live);
@@ -1052,10 +1029,10 @@ function init() {
     setCamera(p);
     updateCards(p);
 
-    dustPoints.rotation.y = t * 0.018;
+    dustPoints.rotation.y = t * 0.016;
     dustPoints.rotation.x = t * 0.008;
 
-    // --- CHAPTER 0: HERO (Dual-Camera Digital Twin Core) ---
+    // --- CHAPTER 0: HERO ---
     const ch0Alpha = 1 - smoothstep(0.12, 0.16, p);
     ch0Group.visible = ch0Alpha > 0.001;
     if (ch0Group.visible) {
@@ -1064,10 +1041,10 @@ function init() {
       ch0CamA.labelMat.opacity = ch0Alpha;
       ch0CamB.labelMat.opacity = ch0Alpha;
       ch0HudMat.opacity = ch0Alpha;
-      stereoRayMat.opacity = (0.45 + 0.15 * Math.sin(t * 3.0)) * ch0Alpha;
+      stereoRayMat.opacity = (0.42 + 0.15 * Math.sin(t * 3.0)) * ch0Alpha;
     }
 
-    // --- CHAPTER 1: CALIBRER (ChArUco & AprilGrid Stage) ---
+    // --- CHAPTER 1: CALIBRER ---
     const ch1Alpha = smoothstep(0.16, 0.20, p) * (1 - smoothstep(0.32, 0.36, p));
     ch1Group.visible = ch1Alpha > 0.001;
     if (ch1Group.visible) {
@@ -1076,18 +1053,16 @@ function init() {
       calCamA.labelMat.opacity = ch1Alpha;
       calCamB.labelMat.opacity = ch1Alpha;
       resHudMat.opacity = ch1Alpha;
-      calFrustumMat.opacity = (0.4 + 0.15 * Math.sin(t * 2.6)) * ch1Alpha;
+      calFrustumMat.opacity = (0.38 + 0.15 * Math.sin(t * 2.6)) * ch1Alpha;
     }
 
-    // --- CHAPTER 2: DÉTECTER (Conveyor, Pallet & 3×3 Rack) ---
+    // --- CHAPTER 2: DÉTECTER ---
     const ch2Alpha = smoothstep(0.36, 0.40, p) * (1 - smoothstep(0.52, 0.56, p));
     ch2Group.visible = ch2Alpha > 0.001;
     if (ch2Group.visible) {
       ch2Group.position.y = -(1 - ch2Alpha) * 0.3;
       const beltSpeed = 0.85;
-      ch2Rollers.forEach((r) => {
-        r.rotation.y = t * beltSpeed * 4;
-      });
+      ch2Conv.scrollBelt(dt, beltSpeed);
       ch2Parcels.forEach((pItem) => {
         const curZ = ((pItem.baseZ + t * beltSpeed) % BELT_LEN) - BELT_LEN / 2;
         pItem.mesh.position.z = curZ;
@@ -1098,17 +1073,16 @@ function init() {
       palHudMat.opacity = ch2Alpha;
       etaHudMat.opacity = ch2Alpha;
 
-      // 3×3 Rack center cell live flip (15-vote stabilizer)
       const flipPeriod = 4.5;
       const centreFilled = Math.floor(t / flipPeriod) % 2 === 0;
       for (const cell of etaCells) {
         const isFull = cell.idx === 4 ? centreFilled : cell.filled;
         cell.box.visible = isFull;
-        cell.fillMat.opacity = (isFull ? 0.32 : 0.06) * ch2Alpha;
+        cell.fillMat.opacity = (isFull ? 0.28 : 0.05) * ch2Alpha;
       }
     }
 
-    // --- CHAPTER 3: TRIANGULER & SUIVRE (DLT Rays & Metric Track) ---
+    // --- CHAPTER 3: TRIANGULER & SUIVRE ---
     const ch3Alpha = smoothstep(0.56, 0.60, p) * (1 - smoothstep(0.75, 0.79, p));
     ch3Group.visible = ch3Alpha > 0.001;
     if (ch3Group.visible) {
@@ -1121,7 +1095,6 @@ function init() {
       trackCurve.getPointAt(trackU, _pt);
       trackedPallet.position.copy(_pt);
 
-      // Update DLT Triangulation Rays from both cameras to pallet top center
       const posAttr = dltRayGeo.getAttribute('position');
       const tx = _pt.x;
       const ty = _pt.y + 0.45;
@@ -1140,22 +1113,22 @@ function init() {
       zoneB.lMat.opacity = ch3Alpha;
     }
 
-    // --- CHAPTER 4: PUBLIER (Industrial AGV & UDP/MQTT Telemetry) ---
+    // --- CHAPTER 4: PUBLIER ---
     const ch4Alpha = smoothstep(0.79, 0.83, p);
     ch4Group.visible = ch4Alpha > 0.001;
     if (ch4Group.visible) {
       ch4Group.position.y = -0.1 - (1 - ch4Alpha) * 0.3;
       const agvZ = -0.2 + Math.sin(t * 0.65) * 1.45;
       agvGroup.position.z = agvZ;
-      const wheelRot = agvZ / wheelR;
-      agvWheels.forEach((w) => {
+      const wheelRot = agvZ / agv4.wheelR;
+      agv4.agvWheels.forEach((w) => {
         w.rotation.x = wheelRot;
       });
-      agvLidar.scale.x = 1.0 + Math.sin(t * 6) * 0.07;
+      agv4.beaconMat.emissiveIntensity = 1.1 + Math.sin(t * 9.0) * 0.65;
+      agv4.lidarBar.scale.x = 1.0 + Math.sin(t * 6) * 0.06;
       agvHudMat.opacity = ch4Alpha;
       gwHudMat.opacity = ch4Alpha;
 
-      // Update pulse arc endpoint to follow AGV antenna
       pulseArc.v2.set(-0.4, 0.1, agvZ);
       for (const pu of pulses) {
         const u = (t * 0.45 + pu.off) % 1;
