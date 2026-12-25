@@ -2,6 +2,11 @@ import React, { useState } from "react";
 import GameList from "../components/GameList";
 import defaultBanner from "../assets/g.png"; // Import the default image
 
+const makeCover = (title, c1, c2) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="600" height="340" fill="url(#g)"/><circle cx="480" cy="70" r="120" fill="rgba(255,255,255,0.08)"/><circle cx="110" cy="290" r="140" fill="rgba(0,0,0,0.22)"/><text x="50%" y="54%" text-anchor="middle" font-family="system-ui,sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="2">${title}</text></svg>`
+  )}`;
+
 export default function HomePage() {
   // Dummy game data
   const [games] = useState([
@@ -15,25 +20,25 @@ export default function HomePage() {
       id: 2,
       name: "BattleZone",
       description: "A fast-paced action shooter",
-      image: "https://via.placeholder.com/300x170",
+      image: makeCover("BATTLEZONE", "#7f1d1d", "#1f2937"),
     },
     {
       id: 3,
       name: "Mystic Valley",
       description: "An open-world fantasy RPG",
-      image: "https://via.placeholder.com/300x170",
+      image: makeCover("MYSTIC VALLEY", "#065f46", "#1e1b4b"),
     },
     {
       id: 4,
       name: "Space Odyssey",
       description: "Explore deep space in this sci-fi adventure",
-      image: "https://via.placeholder.com/300x170",
+      image: makeCover("SPACE ODYSSEY", "#1e3a8a", "#090d16"),
     },
     {
       id: 5,
       name: "Space Dysney",
       description: "Explore life in this sci-fi adventure",
-      image: "https://via.placeholder.com/300x170",
+      image: makeCover("SPACE DYSNEY", "#581c87", "#0f172a"),
     },
   ]);
 

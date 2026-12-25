@@ -1,5 +1,11 @@
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
+import defaultBanner from "../assets/g.png";
+
+const makeBanner = (title, c1, c2) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="800" height="400" fill="url(#g)"/><circle cx="650" cy="80" r="160" fill="rgba(255,255,255,0.08)"/><circle cx="150" cy="340" r="180" fill="rgba(0,0,0,0.22)"/><text x="50%" y="54%" text-anchor="middle" font-family="system-ui,sans-serif" font-size="48" font-weight="800" fill="#ffffff" letter-spacing="3">${title}</text></svg>`
+  )}`;
 
 export default function GameDetail() {
   const { id } = useParams();
@@ -10,7 +16,7 @@ export default function GameDetail() {
       id: 1,
       name: "CyberQuest",
       description: "A futuristic RPG adventure set in a cyberpunk world.",
-      image: "https://via.placeholder.com/800x400",
+      image: defaultBanner,
       genre: "Action RPG",
       releaseDate: "2024-03-12",
       rating: "4.5/5",
@@ -19,7 +25,7 @@ export default function GameDetail() {
       id: 2,
       name: "BattleZone",
       description: "A fast-paced action shooter with futuristic weapons.",
-      image: "https://via.placeholder.com/800x400",
+      image: makeBanner("BATTLEZONE", "#7f1d1d", "#1f2937"),
       genre: "Shooter",
       releaseDate: "2023-11-15",
       rating: "4.2/5",
@@ -28,10 +34,28 @@ export default function GameDetail() {
       id: 3,
       name: "Mystic Valley",
       description: "An open-world fantasy RPG full of magic and quests.",
-      image: "https://via.placeholder.com/800x400",
+      image: makeBanner("MYSTIC VALLEY", "#065f46", "#1e1b4b"),
       genre: "Fantasy RPG",
       releaseDate: "2022-08-21",
       rating: "4.8/5",
+    },
+    {
+      id: 4,
+      name: "Space Odyssey",
+      description: "Explore deep space in this sci-fi adventure.",
+      image: makeBanner("SPACE ODYSSEY", "#1e3a8a", "#090d16"),
+      genre: "Sci-Fi Exploration",
+      releaseDate: "2024-07-04",
+      rating: "4.6/5",
+    },
+    {
+      id: 5,
+      name: "Space Dysney",
+      description: "Explore life in this sci-fi adventure.",
+      image: makeBanner("SPACE DYSNEY", "#581c87", "#0f172a"),
+      genre: "Sci-Fi Adventure",
+      releaseDate: "2024-11-19",
+      rating: "4.4/5",
     },
   ];
 
