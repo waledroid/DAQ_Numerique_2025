@@ -31,8 +31,8 @@
       },
     },
     wasoria: {
-      fr: "Lors de mon stage chez WASORIA, j'ai compressé l'encodeur d'images de SAM, un Vision Transformer, par distillation de connaissances et optimisation TensorRT sur Jetson Orin Nano : +25 % de débit de segmentation et −40 % de latence d'inférence.",
-      en: "During my internship at WASORIA, I compressed the SAM image encoder, a Vision Transformer, using knowledge distillation and TensorRT optimization on a Jetson Orin Nano — improving segmentation throughput by 25% while reducing inference latency by 40%.",
+      fr: "Chez WASORIA, j’ai contribué au développement d’une box IA de caractérisation des déchets équipée de caméras 2D/3D. J’ai optimisé et compressé des modèles Transformer par distillation de connaissances et TensorRT sur Jetson Orin Nano, améliorant le débit de segmentation de 25 % et réduisant la latence de 40 %.",
+      en: "At WASORIA, I contributed to developing an AI waste characterization box equipped with 2D/3D cameras. I optimized and compressed Transformer models through knowledge distillation and TensorRT on Jetson Orin Nano, improving segmentation throughput by 25% and reducing latency by 40%.",
     },
     rosbot: {
       fr: "Mon expérience couvre aussi la vision stéréo, la localisation 3D et la robotique : mon projet ROSBot Harmony (C++, ROS 2, MoveIt) couvre la navigation autonome, la coordination multi-robots et la planification de mouvements pour une flotte mobile.",
@@ -51,25 +51,23 @@
   // leurs valeurs par défaut génériques.
   function genericLetter(L, poste, entreprise) {
     if (L === 'fr') {
-      const qu = /^[aeiouyhàâéèêëîïôöûü]/i.test(poste) ? "qu'" : 'que ';
+      const de = /^[aeiouyhàâéèêëîïôöûü]/i.test(poste) ? 'd’' : 'de ';
       return [
-        `Madame, Monsieur,\n\nJe vous adresse ma candidature pour rejoindre ${entreprise} en tant ${qu}${poste}. Titulaire d'un Master 2 en Vision par Ordinateur, mon expertise porte principalement sur le traitement d'image, l'extraction et l'ingénierie de caractéristiques (feature engineering), ainsi que sur les systèmes temps réel et leur déploiement sur des plateformes edge.`,
-        `Chez Isitec International, j'ai développé un système multi-caméras fonctionnant à ~60 FPS pour le suivi 2D/3D de colis. J'ai pris en charge la calibration avec isiCal, le traitement des données, l'optimisation des modèles en FP16/INT8 avec OpenVINO et TensorRT, ainsi que leur intégration avec des automates industriels (PLC).`,
-        `J'ai également conçu isiGen, une chaîne de génération de données synthétiques basée sur SDXL, ControlNet et SAM2. J'y ai intégré des méthodes de détection de contours pour contrôler la structure et les caractéristiques visuelles des images générées, tout en automatisant leur annotation. Ce projet m'a permis d'approfondir mes compétences en préparation de données, segmentation et conception de pipelines.`,
-        `Chez WASORIA, j'ai travaillé sur la compression de l'encodeur d'image de SAM par distillation de connaissances et optimisation TensorRT sur Jetson Orin Nano. Cette approche a permis d'améliorer de 25 % le débit de segmentation et de réduire de 40 % la latence d'inférence. J'ai également travaillé sur la vision stéréo, la localisation 3D et la robotique avec ROS 2 et MoveIt.`,
-        `Je travaille principalement avec Python et PyTorch, ainsi qu'avec C++ lorsque les contraintes de performance l'exigent. Je souhaite aujourd'hui mettre cette expérience au service de projets où je peux intervenir de la conception des algorithmes et du traitement des images jusqu'à leur optimisation et leur déploiement sur des systèmes réels.`,
-        `Je serais heureux d'échanger avec vous sur mon profil et sur les projets auxquels je pourrais contribuer au sein de ${entreprise}.`,
-        `Je vous remercie de votre attention et vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.`,
+        `Madame, Monsieur,\n\nJe vous adresse ma candidature pour le poste ${de}${poste}. Titulaire d’un Master 2 en Vision par Ordinateur, je possède une expérience en traitement d’image, vision 2D/3D, optimisation de modèles et déploiement de systèmes temps réel sur plateformes Edge.`,
+        `Chez Isitec International, j’ai développé un système multi-caméras fonctionnant à environ 60 FPS pour le suivi 2D/3D de colis. J’ai pris en charge la calibration avec isiCal, le traitement des données et l’optimisation des modèles en FP16/INT8 avec OpenVINO et TensorRT, ainsi que leur intégration avec des automates industriels (PLC). J’ai également conçu isiGen, une chaîne de génération de données synthétiques basée sur SDXL, ControlNet et SAM2, intégrant la détection de contours pour contrôler les images générées et automatiser leur annotation.`,
+        `Chez WASORIA, j’ai contribué au développement d’une box IA de caractérisation des déchets équipée de caméras 2D/3D. J’ai optimisé et compressé des modèles Transformer par distillation de connaissances et TensorRT sur Jetson Orin Nano, améliorant le débit de segmentation de 25 % et réduisant la latence de 40 %.`,
+        `Je maîtrise principalement Python, PyTorch et C++, avec des compétences complémentaires en vision stéréo, localisation 3D et robotique (ROS 2, MoveIt).`,
+        `Je souhaite mettre cette expérience au service de vos projets, de la conception des algorithmes de vision à leur optimisation et leur déploiement en environnement réel.`,
+        `Je serais heureux d’échanger avec vous sur ma candidature et vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.`,
       ].join('\n\n');
     }
     return [
-      `Dear Hiring Manager,\n\nI am writing to apply to join ${entreprise} as a ${poste}. With an M2 in Computer Vision, my expertise centers on image processing, feature extraction and feature engineering, and on real-time systems and their deployment on edge platforms.`,
-      `At Isitec International, I developed a multi-camera system running at ~60 FPS for 2D/3D parcel tracking. I handled calibration with isiCal, data processing, model optimization in FP16/INT8 with OpenVINO and TensorRT, and their integration with industrial controllers (PLC).`,
-      `I also designed isiGen, a synthetic-data generation pipeline based on SDXL, ControlNet and SAM2. I integrated edge-detection methods to control the structure and visual features of the generated images while automating their annotation. This project deepened my skills in data preparation, segmentation and pipeline design.`,
-      `At WASORIA, I worked on compressing the SAM image encoder through knowledge distillation and TensorRT optimization on a Jetson Orin Nano. This approach improved segmentation throughput by 25% and reduced inference latency by 40%. I have also worked on stereo vision, 3D localization and robotics with ROS 2 and MoveIt.`,
-      `I work primarily with Python and PyTorch, and with C++ when performance constraints require it. I would now like to put this experience to work on projects where I can contribute from algorithm design and image processing through to optimization and deployment on real systems.`,
-      `I would be glad to discuss my profile and the projects I could contribute to at ${entreprise}.`,
-      `Thank you for your consideration.\n\nYours sincerely,`,
+      `Dear Hiring Manager,\n\nI am writing to apply for the ${poste} position. With an MSc in Computer Vision, I have experience in image processing, 2D/3D vision, model optimization, and real-time system deployment on Edge platforms.`,
+      `At Isitec International, I developed a multi-camera system running at around 60 FPS for 2D/3D parcel tracking. I handled calibration with isiCal, data processing, and FP16/INT8 model optimization with OpenVINO and TensorRT, as well as integration with industrial PLCs. I also designed isiGen, a synthetic data generation pipeline based on SDXL, ControlNet, and SAM2, integrating edge detection to control generated images and automate their annotation.`,
+      `At WASORIA, I contributed to developing an AI waste characterization box equipped with 2D/3D cameras. I optimized and compressed Transformer models through knowledge distillation and TensorRT on Jetson Orin Nano, improving segmentation throughput by 25% and reducing latency by 40%.`,
+      `I work primarily with Python, PyTorch, and C++, with additional skills in stereo vision, 3D localization, and robotics (ROS 2, MoveIt).`,
+      `I would like to bring this experience to your projects, from designing vision algorithms to optimizing and deploying them in real-world environments.`,
+      `I would be glad to discuss my application with you. Thank you for your consideration.\n\nYours sincerely,`,
     ].join('\n\n');
   }
 
