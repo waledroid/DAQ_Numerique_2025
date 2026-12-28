@@ -50,7 +50,8 @@
         "location": "Le Creusot 71200",
         "dates": "Fév. 2024 – Juil. 2024",
         "points": [
-          "Encodeur d'images NanoSAM : compression ViT, distillation et optimisation TensorRT sur Jetson Orin Nano, +25 % de débit de segmentation et −40 % de latence d'inférence."
+          "Développement d'une box IA de caractérisation des déchets avec caméras 2D/3D pour leur détection en temps réel.",
+          "Compression de modèles Transformer par distillation et optimisation TensorRT sur Jetson Orin Nano : +25 % de débit de segmentation, −40 % de latence."
         ]
       },
       {
@@ -237,7 +238,8 @@
         "location": "Le Creusot 71200",
         "dates": "Feb 2024 – Jul 2024",
         "points": [
-          "NanoSAM image encoder: Vision Transformer (ViT) compression, distillation and TensorRT optimization on Jetson Orin Nano, +25% segmentation throughput and −40% inference latency."
+          "Developed an AI waste characterization box using 2D/3D cameras for real-time detection.",
+          "Transformer model compression via distillation and TensorRT optimization on Jetson Orin Nano: +25% segmentation throughput, −40% latency."
         ]
       },
       {
