@@ -178,7 +178,7 @@ function init() {
     ['FOV 62.4° · f=16mm · F/1.4', 'EXPOSURE 1/250s · ISO 100'],
     { scale: 0.24 }
   );
-  ch0HudSprite.position.set(-1.38, -1.08, 0);
+  ch0HudSprite.position.set(1.4, -0.92, 0);
   ch0HudMat.opacity = 0.88;
   hudGroup.add(ch0HudSprite);
 
@@ -933,7 +933,8 @@ function init() {
     const ch0Fade = 1 - smoothstep(0.20, 0.28, p);
     ch0Group.visible = ch0Fade > 0.001;
     if (ch0Group.visible) {
-      lensAssembly.rotation.y = -0.45 + p * 0.4 + Math.sin(t * 0.42) * 0.03;
+      const baseYaw = mqMd.matches ? -1.02 : -0.45;
+      lensAssembly.rotation.y = baseYaw + p * 0.4 + Math.sin(t * 0.42) * 0.03;
       lensAssembly.rotation.z = Math.sin(t * 0.5) * 0.02;
       // Subtle mechanical iris breathing
       lensRig.irisGroup.rotation.z = Math.sin(t * 0.8) * 0.12;
