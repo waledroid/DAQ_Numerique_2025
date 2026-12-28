@@ -838,8 +838,7 @@ function init() {
     camera.position.lerpVectors(kA.pos, kB.pos, t);
     _camLook.lerpVectors(kA.look, kB.look, t);
 
-    const ch0Blend = 1 - smoothstep(0.20, 0.28, p);
-    const camX = mqMd.matches ? THREE.MathUtils.lerp(0.6, -4.2, ch0Blend) : -1.8;
+    const camX = mqMd.matches ? 0.6 : -1.8;
     camera.position.x = camX;
     _camLook.x = camX;
     camera.lookAt(_camLook);
@@ -933,8 +932,7 @@ function init() {
     const ch0Fade = 1 - smoothstep(0.20, 0.28, p);
     ch0Group.visible = ch0Fade > 0.001;
     if (ch0Group.visible) {
-      const baseYaw = mqMd.matches ? -1.02 : -0.45;
-      lensAssembly.rotation.y = baseYaw + p * 0.4 + Math.sin(t * 0.42) * 0.03;
+      lensAssembly.rotation.y = -0.45 + p * 0.4 + Math.sin(t * 0.42) * 0.03;
       lensAssembly.rotation.z = Math.sin(t * 0.5) * 0.02;
       // Subtle mechanical iris breathing
       lensRig.irisGroup.rotation.z = Math.sin(t * 0.8) * 0.12;
