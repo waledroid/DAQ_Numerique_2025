@@ -178,7 +178,7 @@ function init() {
     ['FOV 62.4° · f=16mm · F/1.4', 'EXPOSURE 1/250s · ISO 100'],
     { scale: 0.24 }
   );
-  ch0HudSprite.position.set(1.4, -0.92, 0);
+  ch0HudSprite.position.set(-1.38, -1.08, 0);
   ch0HudMat.opacity = 0.88;
   hudGroup.add(ch0HudSprite);
 
@@ -838,7 +838,8 @@ function init() {
     camera.position.lerpVectors(kA.pos, kB.pos, t);
     _camLook.lerpVectors(kA.look, kB.look, t);
 
-    const camX = mqMd.matches ? 0.6 : -1.8;
+    const ch0Blend = 1 - smoothstep(0.20, 0.28, p);
+    const camX = mqMd.matches ? THREE.MathUtils.lerp(0.6, -4.2, ch0Blend) : -1.8;
     camera.position.x = camX;
     _camLook.x = camX;
     camera.lookAt(_camLook);
