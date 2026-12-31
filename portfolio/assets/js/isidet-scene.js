@@ -949,13 +949,6 @@ function init() {
   plcHud.position.set(0, CAB_Y0 + CAB_H + 0.44, 0);
   plcGroup.add(plcHud);
 
-  const { sprite: winHud, mat: winHudMat } = makeTextSprite(
-    ['FENÊTRE 600–1100 ms'],
-    { scale: 0.17, color: MIST_HEX }
-  );
-  winHud.position.set(-0.36, 0.28, 0.68);
-  plcGroup.add(winHud);
-
   const udpCurve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(CONV_X, BELT_Y + 0.15, TRIGGER_Z),
     new THREE.Vector3((CONV_X + PLC_X) / 2, 0.62, 0.62),
@@ -1321,7 +1314,6 @@ function init() {
       plcGroup.visible = true;
       plcLedMat.opacity = (0.55 + 0.45 * Math.sin(t * 4.5)) * cellAlpha;
       plcHudMat.opacity = kPlc * cellAlpha;
-      winHudMat.opacity = kPlc * cellAlpha;
       if (kPlc > 0.01) {
         for (const pu of udpPulses) {
           const u = (t * 0.55 + pu.off) % 1;
