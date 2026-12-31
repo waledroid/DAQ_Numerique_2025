@@ -219,13 +219,6 @@ function init() {
   camCone.position.set(0, 0.56, 0);
   gantryArch.add(camCone);
 
-  const { sprite: zenithLabel, mat: zenithMat } = makeTextSprite(['CAMÉRA ZÉNITHALE · 320 px'], {
-    scale: 0.16,
-    color: MIST_HEX,
-  });
-  zenithLabel.position.set(0, 1.74, 0);
-  gantryArch.add(zenithLabel);
-
   // Trigger Line at 0.71 of ROI (Chapter 3 COMPTER & Chapter 4 DÉCLENCHER)
   const triggerLineMat = new THREE.MeshBasicMaterial({
     color: ACCENT,
@@ -253,55 +246,8 @@ function init() {
   flashPad.position.set(0, BELT_Y + 0.038, TRIGGER_Z);
   conveyorGroup.add(flashPad);
 
-  const { sprite: lineHud, mat: lineHudMat } = makeTextSprite(
-    ['LIGNE 0.71 · BORD AVANT'],
-    { scale: 0.19 }
-  );
-  lineHud.position.set(0.55, BELT_Y + 0.55, TRIGGER_Z + 0.25);
-  conveyorGroup.add(lineHud);
-
-  // Live Incrementing Counter Board above the Conveyor (Chapter 3)
+  // Live crossing counters (displayed on the built-in automate monitor)
   const counterState = { carton: 12, polybag: 8 };
-  const counterCv = document.createElement('canvas');
-  counterCv.width = 640;
-  counterCv.height = 160;
-  const counterCtx = counterCv.getContext('2d');
-  const counterTex = new THREE.CanvasTexture(counterCv);
-  counterTex.colorSpace = THREE.SRGBColorSpace;
-  const counterMat = new THREE.SpriteMaterial({
-    map: counterTex,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const counterSprite = new THREE.Sprite(counterMat);
-  counterSprite.scale.set(0.24 * (counterCv.width / counterCv.height), 0.24, 1);
-  counterSprite.position.set(0.85, BELT_Y + 1.15, TRIGGER_Z - 0.15);
-  conveyorGroup.add(counterSprite);
-
-  function redrawCounter() {
-    counterCtx.clearRect(0, 0, counterCv.width, counterCv.height);
-    counterCtx.fillStyle = 'rgba(5, 7, 10, 0.90)';
-    counterCtx.strokeStyle = 'rgba(163, 230, 53, 0.75)';
-    counterCtx.lineWidth = 5;
-    counterCtx.beginPath();
-    counterCtx.roundRect(8, 8, counterCv.width - 16, counterCv.height - 16, 18);
-    counterCtx.fill();
-    counterCtx.stroke();
-
-    counterCtx.font = '700 38px "JetBrains Mono", monospace';
-    counterCtx.fillStyle = ACCENT_HEX;
-    counterCtx.textAlign = 'center';
-    counterCtx.textBaseline = 'middle';
-    counterCtx.fillText(
-      'CARTONS ' + counterState.carton + '  ·  POLYBAGS ' + counterState.polybag,
-      counterCv.width / 2,
-      counterCv.height / 2
-    );
-    counterTex.needsUpdate = true;
-  }
-  redrawCounter();
 
   // Photorealistic Flowing Parcels with Translucent Segmentation Masks & Wireframe BBoxes
   function buildParcelItem(cls, labelText, baseZ, variant) {
@@ -1349,7 +1295,6 @@ function init() {
         if (past && !pItem.wasPast && curZ < TRIGGER_Z + 0.8) {
           counterState[pItem.cls] += 1;
           lastCrossingCls = pItem.cls;
-          redrawCounter();
           flashTime = t;
         }
         pItem.wasPast = past;
@@ -1367,12 +1312,8 @@ function init() {
         led.mat.color.setHex(blink > 0.3 ? (led.phase % 2 > 1 ? ACCENT : CYAN) : 0x1e293b);
       }
 
-      zenithMat.opacity = cellAlpha * (1 - kZoom * 0.95);
-
-      // Chapter 3: Trigger line at 0.71 & live counter
+      // Chapter 3: Trigger line at 0.71 flash
       triggerLineMat.opacity = kLine * (0.75 + 0.25 * Math.sin(t * 4.0)) * cellAlpha;
-      lineHudMat.opacity = kLine * cellAlpha;
-      counterMat.opacity = kLine * (1 - kPlc * 0.4) * cellAlpha;
       const sinceFlash = t - flashTime;
       flashPadMat.opacity = kLine * Math.max(0, 1 - sinceFlash * 2.5) * 0.85 * cellAlpha;
 
