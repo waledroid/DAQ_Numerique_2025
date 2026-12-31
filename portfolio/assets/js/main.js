@@ -21,7 +21,9 @@
 
   /* ---------- Build the nav ---------- */
   function buildNav(host) {
-    var links = PAGES.map(function (p) {
+    var links = PAGES.filter(function (p) {
+      return p.href !== 'index.html';
+    }).map(function (p) {
       var active = p.href === current ? ' is-active' : '';
       return '<a href="' + p.href + '" class="nav-link font-mono' + active + '">' + p.label + '</a>';
     }).join('');
