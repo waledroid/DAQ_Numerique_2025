@@ -141,8 +141,8 @@ function init() {
   floorGrid.material.opacity = 0.26;
   cellGroup.add(floorGrid);
 
-  // Elevated Photorealistic Sorting Conveyor (runs along Z at x = -2.35)
-  const CONV_X = STAGE_X - 0.55;
+  // Elevated Photorealistic Sorting Conveyor (well left of automate cabinet)
+  const CONV_X = STAGE_X - 0.95;
   const BELT_Y = -0.42;
   const BELT_LEN = 7.4;
   const BELT_W = 0.94;
@@ -358,11 +358,12 @@ function init() {
   ];
 
   /* ----------------------------------------------------------
-     INDUSTRIAL AUTOMATE CABINET (beside conveyor from Chapter 0)
-     Transparent tempered-glass door revealing 2 big industrial
-     CPUs inside + live visionAI monitor mounted on top.
+     INDUSTRIAL AUTOMATE CABINET (spaced well away from conveyor)
+     Upper bay: built-in recessed visionAI monitor (uncovered).
+     Lower bay: dark smoked transparent glass door revealing
+     2 big industrial rack-mount PCs inside.
      ---------------------------------------------------------- */
-  const PLC_X = STAGE_X + 0.85;
+  const PLC_X = STAGE_X + 1.25;
   const PLC_Z = 0.25;
   const plcGroup = new THREE.Group();
   plcGroup.position.set(PLC_X, -1.2, PLC_Z);
@@ -377,7 +378,7 @@ function init() {
     clearcoat: 0.35,
   });
   const cabinetInteriorMat = new THREE.MeshStandardMaterial({
-    color: 0x0d1117,
+    color: 0x0b0f15,
     metalness: 0.45,
     roughness: 0.65,
   });
@@ -403,7 +404,7 @@ function init() {
     clearcoat: 0.28,
   });
   const ipcFaceMat = new THREE.MeshPhysicalMaterial({
-    color: 0x364150,
+    color: 0x3b4757,
     metalness: 0.88,
     roughness: 0.24,
     roughnessMap: brushed.roughnessMap,
@@ -411,28 +412,36 @@ function init() {
     bumpScale: 0.005,
   });
 
+  // Dimensions of the unified 2-bay industrial console cabinet
+  const CAB_W = 1.24;
+  const CAB_D = 0.68;
+  const CAB_Y0 = 0.14;
+  const LOWER_H = 1.24;                 // y: 0.14 → 1.38 (2 industrial PCs behind smoked glass door)
+  const UPPER_H = 0.88;                 // y: 1.38 → 2.26 (built-in monitor bay, uncovered)
+  const CAB_H = LOWER_H + UPPER_H;      // total shell height = 2.12 (y: 0.14 → 2.26)
+  const CAB_CY = CAB_Y0 + CAB_H / 2;
+  const LOWER_CY = CAB_Y0 + LOWER_H / 2;
+  const DIVIDER_Y = CAB_Y0 + LOWER_H;   // y = 1.38
+  const WALL_T = 0.048;
+
   // Heavy industrial floor plinth
-  const plcPlinth = new THREE.Mesh(new RoundedBoxGeometry(0.98, 0.14, 0.72, 2, 0.015), plinthMat);
+  const plcPlinth = new THREE.Mesh(
+    new RoundedBoxGeometry(CAB_W + 0.04, 0.14, CAB_D + 0.04, 2, 0.015),
+    plinthMat
+  );
   plcPlinth.position.y = 0.07;
   plcPlinth.castShadow = true;
   plcPlinth.receiveShadow = true;
   plcGroup.add(plcPlinth);
 
-  // Hollow Rittal-style steel cabinet shell (y: 0.14 → 1.62, W: 0.94, D: 0.68)
-  const CAB_W = 0.94;
-  const CAB_H = 1.48;
-  const CAB_D = 0.68;
-  const CAB_Y0 = 0.14;
-  const CAB_CY = CAB_Y0 + CAB_H / 2;
-  const WALL_T = 0.045;
-
+  // Outer full-height cabinet shell (back, left, right, bottom, divider shelf, roof)
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(CAB_W, CAB_H, WALL_T), cabinetMat);
   backWall.position.set(0, CAB_CY, -CAB_D / 2 + WALL_T / 2);
   backWall.castShadow = true;
   plcGroup.add(backWall);
 
-  const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(CAB_W - 0.1, CAB_H - 0.1), cabinetInteriorMat);
-  innerBack.position.set(0, CAB_CY, -CAB_D / 2 + WALL_T + 0.004);
+  const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(CAB_W - 0.1, LOWER_H - 0.08), cabinetInteriorMat);
+  innerBack.position.set(0, LOWER_CY, -CAB_D / 2 + WALL_T + 0.004);
   plcGroup.add(innerBack);
 
   for (const sx of [-1, 1]) {
@@ -442,9 +451,9 @@ function init() {
     sideWall.receiveShadow = true;
     plcGroup.add(sideWall);
 
-    // 19-inch vertical steel rack rail inside front corners
-    const rackRail = new THREE.Mesh(new THREE.BoxGeometry(0.032, CAB_H - 0.12, 0.025), chromeMat);
-    rackRail.position.set(sx * (CAB_W / 2 - WALL_T - 0.02), CAB_CY, 0.24);
+    // 19-inch vertical steel rack rail inside lower CPU bay
+    const rackRail = new THREE.Mesh(new THREE.BoxGeometry(0.032, LOWER_H - 0.10, 0.025), chromeMat);
+    rackRail.position.set(sx * (CAB_W / 2 - WALL_T - 0.022), LOWER_CY, 0.24);
     plcGroup.add(rackRail);
   }
 
@@ -452,87 +461,103 @@ function init() {
   cabBottom.position.set(0, CAB_Y0 + WALL_T / 2, 0);
   plcGroup.add(cabBottom);
 
-  const cabRoof = new THREE.Mesh(new RoundedBoxGeometry(CAB_W + 0.02, 0.055, CAB_D + 0.02, 2, 0.01), cabinetMat);
-  cabRoof.position.set(0, CAB_Y0 + CAB_H + 0.01, 0);
+  // Solid steel divider shelf between lower CPU bay and upper monitor bay
+  const dividerShelf = new THREE.Mesh(new THREE.BoxGeometry(CAB_W, 0.048, CAB_D), cabinetMat);
+  dividerShelf.position.set(0, DIVIDER_Y, 0);
+  plcGroup.add(dividerShelf);
+
+  const cabRoof = new THREE.Mesh(
+    new RoundedBoxGeometry(CAB_W + 0.03, 0.055, CAB_D + 0.03, 2, 0.012),
+    cabinetMat
+  );
+  cabRoof.position.set(0, CAB_Y0 + CAB_H + 0.015, 0);
   cabRoof.castShadow = true;
   cabRoof.receiveShadow = true;
   plcGroup.add(cabRoof);
 
-  // Subtle interior cabinet LED strip lighting so the 2 big CPUs gleam through the glass door
-  const cabInteriorLight = new THREE.PointLight(0xd8f5e3, 2.2, 2.6, 1.5);
-  cabInteriorLight.position.set(0, CAB_Y0 + CAB_H - 0.12, 0.16);
+  // Upper bay front solid steel faceplate housing the recessed built-in monitor
+  const upperFrontBack = new THREE.Mesh(
+    new THREE.BoxGeometry(CAB_W - WALL_T * 2, UPPER_H - 0.04, 0.06),
+    cabinetMat
+  );
+  upperFrontBack.position.set(0, DIVIDER_Y + UPPER_H / 2, CAB_D / 2 - 0.045);
+  plcGroup.add(upperFrontBack);
+
+  // Interior LED strip lighting inside the lower bay so both CPUs stand out clearly through smoked glass
+  const cabInteriorLight = new THREE.PointLight(0xe4f7ec, 2.8, 2.8, 1.4);
+  cabInteriorLight.position.set(0, DIVIDER_Y - 0.10, 0.16);
   plcGroup.add(cabInteriorLight);
 
   const interiorLedBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68, 0.02, 0.03),
+    new THREE.BoxGeometry(0.92, 0.02, 0.03),
     new THREE.MeshBasicMaterial({ color: 0xe6fff0 })
   );
-  interiorLedBar.position.set(0, CAB_Y0 + CAB_H - 0.035, 0.22);
+  interiorLedBar.position.set(0, DIVIDER_Y - 0.036, 0.22);
   plcGroup.add(interiorLedBar);
 
-  // Helper: Big Industrial Rack-Mount CPU / IPC Tower inside the Automate
+  // Helper: Big Industrial Rack-Mount PC / CPU inside the lower bay
   const cpuActivityLeds = [];
   function buildIndustrialCpuUnit(yPos, tagLabel, accentCol) {
     const unit = new THREE.Group();
     unit.position.set(0, yPos, -0.02);
 
-    // Steel support shelf
+    // Steel rack shelf
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(CAB_W - 0.11, 0.022, CAB_D - 0.14), plinthMat);
-    shelf.position.set(0, -0.245, 0);
+    shelf.position.set(0, -0.235, 0);
     unit.add(shelf);
 
-    // Main chunky 4U industrial CPU chassis (0.74 × 0.44 × 0.50)
-    const body = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.44, 0.50, 3, 0.018), ipcChassisMat);
+    // Big chunky 4U industrial PC chassis (1.00 × 0.42 × 0.50)
+    const body = new THREE.Mesh(new RoundedBoxGeometry(1.00, 0.42, 0.50, 3, 0.018), ipcChassisMat);
     body.castShadow = true;
     body.receiveShadow = true;
     unit.add(body);
 
     // Brushed aluminum front rack bezel
-    const face = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.42, 0.035, 2, 0.01), ipcFaceMat);
+    const face = new THREE.Mesh(new RoundedBoxGeometry(1.04, 0.40, 0.035, 2, 0.01), ipcFaceMat);
     face.position.set(0, 0, 0.25);
     unit.add(face);
 
-    // Dual machined industrial cooling heatsink fin blocks + circular intake fans on left half
+    // Dual machined industrial cooling fan intakes on left half
     for (let f = 0; f < 2; f++) {
-      const fx = -0.22 + f * 0.21;
-      const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.011, 10, 24), plinthMat);
+      const fx = -0.32 + f * 0.24;
+      const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.012, 10, 24), plinthMat);
       fanRing.position.set(fx, -0.02, 0.272);
       unit.add(fanRing);
 
-      const fanCore = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.012, 20), cabinetInteriorMat);
+      const fanCore = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.012, 20), cabinetInteriorMat);
       fanCore.rotation.x = Math.PI / 2;
       fanCore.position.set(fx, -0.02, 0.268);
       unit.add(fanCore);
 
-      const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.018, 12), chromeMat);
+      const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), chromeMat);
       fanHub.rotation.x = Math.PI / 2;
       fanHub.position.set(fx, -0.02, 0.274);
       unit.add(fanHub);
     }
 
     // Heatsink cooling ribs along top front strip
-    for (let r = 0; r < 11; r++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.022), plinthMat);
-      fin.position.set(-0.30 + r * 0.036, 0.14, 0.272);
+    for (let r = 0; r < 14; r++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.055, 0.022), plinthMat);
+      fin.position.set(-0.42 + r * 0.036, 0.135, 0.272);
       unit.add(fin);
     }
 
     // Hot-swap SSD bays & status LEDs on right side
     for (let b = 0; b < 3; b++) {
-      const bay = new THREE.Mesh(new RoundedBoxGeometry(0.20, 0.068, 0.024, 2, 0.005), plinthMat);
-      bay.position.set(0.21, 0.09 - b * 0.09, 0.27);
+      const bay = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.068, 0.024, 2, 0.005), plinthMat);
+      bay.position.set(0.28, 0.085 - b * 0.088, 0.27);
       unit.add(bay);
 
       const ledMat = new THREE.MeshBasicMaterial({
         color: b === 0 ? accentCol : b === 1 ? EMERALD : CYAN,
       });
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), ledMat);
-      led.position.set(0.285, 0.09 - b * 0.09, 0.285);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), ledMat);
+      led.position.set(0.39, 0.085 - b * 0.088, 0.285);
       unit.add(led);
       cpuActivityLeds.push({ mat: ledMat, phase: yPos * 3 + b * 2.1 });
     }
 
-    // Crisp silkscreen badge on front bezel (CPU-01 / CPU-02)
+    // Crisp silkscreen label plate (CPU-01 / CPU-02)
     const tagCv = document.createElement('canvas');
     tagCv.width = 256;
     tagCv.height = 64;
@@ -550,49 +575,35 @@ function init() {
     const tagTex = new THREE.CanvasTexture(tagCv);
     tagTex.colorSpace = THREE.SRGBColorSpace;
     const tagPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.22, 0.055),
+      new THREE.PlaneGeometry(0.28, 0.062),
       new THREE.MeshBasicMaterial({ map: tagTex })
     );
-    tagPlane.position.set(0.21, -0.155, 0.274);
+    tagPlane.position.set(0.28, -0.148, 0.274);
     unit.add(tagPlane);
 
-    // Brushed steel rack grab handles on left & right ears
-    for (const hx of [-0.365, 0.365]) {
-      const handle = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.22, 0.045, 2, 0.008), chromeMat);
-      handle.position.set(hx, 0, 0.285);
-      unit.add(handle);
+    // Subtle dark-anodized rack mounting ears
+    for (const hx of [-0.495, 0.495]) {
+      const ear = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.24, 0.03, 2, 0.006), plinthMat);
+      ear.position.set(hx, 0, 0.272);
+      unit.add(ear);
     }
 
     plcGroup.add(unit);
     return unit;
   }
 
-  // 2 Big Industrial CPUs stacked clearly inside the transparent cabinet
-  buildIndustrialCpuUnit(1.22, 'CPU-01 · EDGE AI', ACCENT);
-  buildIndustrialCpuUnit(0.56, 'CPU-02 · PLC IO', CYAN);
+  // 2 Big Industrial PCs stacked cleanly in the lower bay
+  buildIndustrialCpuUnit(1.04, 'CPU-01 · EDGE AI', ACCENT);
+  buildIndustrialCpuUnit(0.46, 'CPU-02 · PLC IO', CYAN);
 
-  // Interconnect patch cables between CPU-01 and CPU-02 inside the cabinet
-  for (const cx of [-0.33, 0.33]) {
-    const cableCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx, 1.12, 0.25),
-      new THREE.Vector3(cx * 1.06, 0.89, 0.29),
-      new THREE.Vector3(cx, 0.66, 0.25),
-    ]);
-    const cable = new THREE.Mesh(
-      new THREE.TubeGeometry(cableCurve, 16, 0.011, 8, false),
-      new THREE.MeshStandardMaterial({ color: cx < 0 ? 0x22c55e : 0x38bdf8, roughness: 0.45 })
-    );
-    plcGroup.add(cable);
-  }
-
-  // Transparent Tempered-Glass Front Door with Steel Frame, Hinges & Chrome Latch
+  // Dark Smoked Transparent Glass Door covering ONLY the lower CPU bay (NOT the monitor)
   const doorGroup = new THREE.Group();
-  doorGroup.position.set(0, CAB_CY, CAB_D / 2 + 0.012);
+  doorGroup.position.set(0, LOWER_CY, CAB_D / 2 + 0.012);
   plcGroup.add(doorGroup);
 
-  const FRAME_W = 0.062;
+  const FRAME_W = 0.056;
   const DOOR_W = CAB_W - 0.02;
-  const DOOR_H = CAB_H - 0.02;
+  const DOOR_H = LOWER_H - 0.02;
 
   const topRail = new THREE.Mesh(new RoundedBoxGeometry(DOOR_W, FRAME_W, 0.028, 2, 0.006), cabinetMat);
   topRail.position.y = DOOR_H / 2 - FRAME_W / 2;
@@ -608,16 +619,16 @@ function init() {
     doorGroup.add(vRail);
   }
 
-  // Clear tempered glass pane revealing the 2 big CPUs inside
+  // Darker smoked tempered-glass pane revealing the 2 big PCs below
   const glassDoorMat = new THREE.MeshPhysicalMaterial({
-    color: 0xcbe8ff,
-    metalness: 0.08,
-    roughness: 0.05,
-    envMapIntensity: 2.0,
+    color: 0x090e15,
+    metalness: 0.12,
+    roughness: 0.07,
+    envMapIntensity: 1.8,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.05,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.48,
     depthWrite: false,
   });
   const glassPane = new THREE.Mesh(
@@ -627,65 +638,59 @@ function init() {
   glassPane.position.z = 0.004;
   doorGroup.add(glassPane);
 
-  // Subtle specular glass border outline
   doorGroup.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(DOOR_W - FRAME_W * 2, DOOR_H - FRAME_W * 2)),
-      new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 })
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.30 })
     )
   );
 
-  // Left door hinges + right chrome quarter-turn lock handle
-  for (const hy of [-0.46, 0.46]) {
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.08, 12), chromeMat);
-    hinge.position.set(-DOOR_W / 2, hy, 0.016);
+  // Subtle left hinges + minimal flush dark cam lock (no colorful or bulky door handle)
+  for (const hy of [-0.38, 0.38]) {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 12), plinthMat);
+    hinge.position.set(-DOOR_W / 2, hy, 0.014);
     doorGroup.add(hinge);
   }
-  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.036, 0.16, 0.038, 2, 0.008), chromeMat);
-  latch.position.set(DOOR_W / 2 - 0.028, 0.02, 0.024);
-  doorGroup.add(latch);
+  const camLock = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 16), plinthMat);
+  camLock.rotation.x = Math.PI / 2;
+  camLock.position.set(DOOR_W / 2 - 0.028, 0, 0.018);
+  doorGroup.add(camLock);
 
   /* ----------------------------------------------------------
-     MONITOR ON TOP OF THE AUTOMATE (Live visionAI Interface)
+     BUILT-IN UPPER MONITOR (Recessed inside upper cabinet bay,
+     completely uncovered by the lower glass door)
      Chapter 1 ("01 · Segmenter") smoothly zooms straight into it!
      ---------------------------------------------------------- */
-  const MON_LOCAL_Y = 2.18; // World Y = -1.2 + 2.18 = 0.98
-  const MON_LOCAL_Z = 0.06; // World Z = 0.25 + 0.06 = 0.31
-  const MON_W = 1.24;
-  const MON_H = 0.76;
+  const MON_LOCAL_Y = DIVIDER_Y + UPPER_H / 2; // 1.38 + 0.44 = 1.82 (World Y = 0.62)
+  const MON_LOCAL_Z = CAB_D / 2 - 0.005;       // 0.335 (World Z = 0.585)
+  const MON_W = 1.08;
+  const MON_H = 0.66;
 
   const monitorGroup = new THREE.Group();
   monitorGroup.position.set(0, MON_LOCAL_Y, MON_LOCAL_Z);
   plcGroup.add(monitorGroup);
 
-  // Heavy-duty industrial VESA pedestal riser bolted to cabinet roof
-  const vesaBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 24), plinthMat);
-  vesaBase.position.set(0, -(MON_LOCAL_Y - (CAB_Y0 + CAB_H + 0.04)), -0.05);
-  monitorGroup.add(vesaBase);
-
-  const vesaColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.42, 20), chromeMat);
-  vesaColumn.position.set(0, -0.34, -0.05);
-  vesaColumn.castShadow = true;
-  monitorGroup.add(vesaColumn);
-
-  // Rugged industrial monitor casing + bezel
-  const monBody = new THREE.Mesh(new RoundedBoxGeometry(MON_W + 0.08, MON_H + 0.08, 0.068, 3, 0.018), ipcChassisMat);
-  monBody.castShadow = true;
-  monBody.receiveShadow = true;
-  monitorGroup.add(monBody);
+  // Recessed anodized monitor bezel inset cleanly into the upper cabinet face
+  const monBezel = new THREE.Mesh(
+    new RoundedBoxGeometry(MON_W + 0.07, MON_H + 0.07, 0.04, 3, 0.012),
+    ipcChassisMat
+  );
+  monBezel.position.z = -0.01;
+  monitorGroup.add(monBezel);
 
   const monBezelFrame = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(MON_W + 0.02, MON_H + 0.02, 0.072)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(MON_W + 0.02, MON_H + 0.02, 0.025)),
     new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.45 })
   );
+  monBezelFrame.position.z = 0.004;
   monitorGroup.add(monBezelFrame);
 
-  // Power LED on bottom-right monitor bezel
+  // Subtle power LED dot on lower-right corner of built-in monitor bezel
   const monPowerLed = new THREE.Mesh(
-    new THREE.SphereGeometry(0.011, 10, 10),
+    new THREE.SphereGeometry(0.010, 10, 10),
     new THREE.MeshBasicMaterial({ color: EMERALD })
   );
-  monPowerLed.position.set(MON_W / 2 - 0.04, -MON_H / 2 - 0.015, 0.036);
+  monPowerLed.position.set(MON_W / 2 - 0.03, -MON_H / 2 - 0.016, 0.014);
   monitorGroup.add(monPowerLed);
 
   // High-resolution live-animated CanvasTexture for the visionAI interface
@@ -701,12 +706,12 @@ function init() {
     map: monTex,
     emissiveMap: monTex,
     emissive: 0xffffff,
-    emissiveIntensity: 0.92,
+    emissiveIntensity: 0.94,
     roughness: 0.14,
     metalness: 0.05,
   });
   const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(MON_W, MON_H), monScreenMat);
-  monScreen.position.z = 0.036;
+  monScreen.position.z = 0.015;
   monitorGroup.add(monScreen);
 
   let flashTime = -10;
@@ -960,8 +965,8 @@ function init() {
   // Armored Overhead Cable Conduit linking Gantry Camera → Automate Roof
   const gantryCableCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(CONV_X + BELT_W / 2 + 0.13, BELT_Y + 1.46, -0.35),
-    new THREE.Vector3((CONV_X + PLC_X) / 2, 1.35, -0.10),
-    new THREE.Vector3(PLC_X - 0.32, 0.44, PLC_Z - 0.15),
+    new THREE.Vector3((CONV_X + PLC_X) / 2, 1.48, -0.10),
+    new THREE.Vector3(PLC_X - 0.44, -1.2 + CAB_Y0 + CAB_H + 0.04, PLC_Z - 0.12),
   ]);
   const gantryCable = new THREE.Mesh(
     new THREE.TubeGeometry(gantryCableCurve, 24, 0.022, 10, false),
@@ -970,9 +975,9 @@ function init() {
   gantryCable.castShadow = true;
   cellGroup.add(gantryCable);
 
-  // Industrial Andon Stack Light Tower on back-right roof corner (clears monitor)
+  // Industrial Andon Stack Light Tower on back-right roof corner
   const towerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.24, 14), chromeMat);
-  towerPole.position.set(0.38, 1.74, -0.22);
+  towerPole.position.set(0.48, CAB_Y0 + CAB_H + 0.15, -0.20);
   plcGroup.add(towerPole);
 
   const plcLedMat = new THREE.MeshStandardMaterial({
@@ -984,10 +989,10 @@ function init() {
     roughness: 0.15,
   });
   const plcLed = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.11, 20), plcLedMat);
-  plcLed.position.set(0.38, 1.90, -0.22);
+  plcLed.position.set(0.48, CAB_Y0 + CAB_H + 0.31, -0.20);
   plcGroup.add(plcLed);
 
-  const plcShadow = buildContactShadow(1.32, 1.08, 0.78);
+  const plcShadow = buildContactShadow(1.62, 1.12, 0.78);
   plcShadow.position.y = 0.006;
   plcGroup.add(plcShadow);
 
@@ -995,20 +1000,20 @@ function init() {
     ['PLC · UDP 78 µs'],
     { scale: 0.2 }
   );
-  plcHud.position.set(0, 2.78, 0);
+  plcHud.position.set(0, CAB_Y0 + CAB_H + 0.44, 0);
   plcGroup.add(plcHud);
 
   const { sprite: winHud, mat: winHudMat } = makeTextSprite(
     ['FENÊTRE 600–1100 ms'],
     { scale: 0.17, color: MIST_HEX }
   );
-  winHud.position.set(-0.32, 0.30, 0.65);
+  winHud.position.set(-0.36, 0.28, 0.68);
   plcGroup.add(winHud);
 
   const udpCurve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(CONV_X, BELT_Y + 0.15, TRIGGER_Z),
-    new THREE.Vector3(STAGE_X + 0.15, 0.65, 0.6),
-    new THREE.Vector3(PLC_X, 0.12, PLC_Z)
+    new THREE.Vector3((CONV_X + PLC_X) / 2, 0.62, 0.62),
+    new THREE.Vector3(PLC_X - 0.58, -0.30, PLC_Z)
   );
   const udpPulses = [];
   const udpSphereGeo = new THREE.SphereGeometry(0.06, 14, 14);
@@ -1126,28 +1131,28 @@ function init() {
   cpuGroup.add(int8Badge);
 
   /* ==========================================================
-     CAMERA RIG — Smooth zoom from full line (Ch 0) into Monitor (Ch 1)
+     CAMERA RIG — Smooth zoom from full line (Ch 0) into Built-In Monitor (Ch 1)
      ========================================================== */
   const MON_WORLD_X = PLC_X;
   const MON_WORLD_Y = -1.2 + MON_LOCAL_Y;
-  const MON_WORLD_Z = PLC_Z + MON_LOCAL_Z;
+  const MON_WORLD_Z = PLC_Z + MON_LOCAL_Z + 0.015;
 
   const CAMERA_KEYS = [
-    // Ch 0: Full conveyor + gantry camera + parcels + automate (2 CPUs + top monitor)
+    // Ch 0: Full conveyor + gantry camera + parcels + spaced automate (built-in monitor + smoked lower door)
     {
       at: 0.00,
-      posD: new THREE.Vector3(0.45, 1.75, 7.6),
-      lookD: new THREE.Vector3(0.45, 0.02, 0.12),
-      posM: new THREE.Vector3(-1.62, 1.75, 8.8),
-      lookM: new THREE.Vector3(-1.62, -0.15, 0.12),
+      posD: new THREE.Vector3(0.75, 1.58, 8.3),
+      lookD: new THREE.Vector3(0.75, -0.05, 0.15),
+      posM: new THREE.Vector3(-1.65, 1.65, 9.6),
+      lookM: new THREE.Vector3(-1.65, -0.18, 0.15),
     },
-    // Ch 1: Zoom directly into the automate's live visionAI monitor
+    // Ch 1: Zoom directly into the built-in upper visionAI monitor
     {
       at: 0.25,
-      posD: new THREE.Vector3(MON_WORLD_X + 0.56, MON_WORLD_Y, MON_WORLD_Z + 1.98),
-      lookD: new THREE.Vector3(MON_WORLD_X + 0.56, MON_WORLD_Y - 0.02, MON_WORLD_Z),
-      posM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.14, MON_WORLD_Z + 2.75),
-      lookM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.18, MON_WORLD_Z),
+      posD: new THREE.Vector3(MON_WORLD_X + 0.52, MON_WORLD_Y, MON_WORLD_Z + 1.85),
+      lookD: new THREE.Vector3(MON_WORLD_X + 0.52, MON_WORLD_Y - 0.01, MON_WORLD_Z),
+      posM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.12, MON_WORLD_Z + 2.55),
+      lookM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.16, MON_WORLD_Z),
     },
     // Ch 2: Compression — Neural Network + OpenVINO INT8 CPU
     {
@@ -1160,25 +1165,25 @@ function init() {
     // Ch 3: Counting — 0.71 trigger line + live counter
     {
       at: 0.66,
-      posD: new THREE.Vector3(0.55, 1.95, 6.8),
-      lookD: new THREE.Vector3(0.55, -0.25, 0.35),
-      posM: new THREE.Vector3(STAGE_X, 1.95, 7.6),
-      lookM: new THREE.Vector3(STAGE_X, -0.30, 0.35),
+      posD: new THREE.Vector3(0.45, 1.95, 7.2),
+      lookD: new THREE.Vector3(0.45, -0.25, 0.35),
+      posM: new THREE.Vector3(-2.1, 1.95, 8.2),
+      lookM: new THREE.Vector3(-2.1, -0.30, 0.35),
     },
-    // Ch 4: Triggering — UDP pulses from line into automate
+    // Ch 4: Triggering — UDP pulses arching from conveyor into automate
     {
       at: 0.92,
-      posD: new THREE.Vector3(0.45, 1.65, 7.3),
-      lookD: new THREE.Vector3(0.45, -0.08, 0.22),
-      posM: new THREE.Vector3(-1.62, 1.65, 8.4),
-      lookM: new THREE.Vector3(-1.62, -0.18, 0.22),
+      posD: new THREE.Vector3(0.75, 1.55, 8.1),
+      lookD: new THREE.Vector3(0.75, -0.10, 0.22),
+      posM: new THREE.Vector3(-1.65, 1.60, 9.4),
+      lookM: new THREE.Vector3(-1.65, -0.18, 0.22),
     },
     {
       at: 1.00,
-      posD: new THREE.Vector3(0.45, 1.75, 7.5),
-      lookD: new THREE.Vector3(0.45, -0.08, 0.22),
-      posM: new THREE.Vector3(-1.62, 1.75, 8.6),
-      lookM: new THREE.Vector3(-1.62, -0.18, 0.22),
+      posD: new THREE.Vector3(0.75, 1.62, 8.3),
+      lookD: new THREE.Vector3(0.75, -0.10, 0.22),
+      posM: new THREE.Vector3(-1.65, 1.68, 9.6),
+      lookM: new THREE.Vector3(-1.65, -0.18, 0.22),
     },
   ];
   const _camLook = new THREE.Vector3();
