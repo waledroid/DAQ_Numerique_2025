@@ -39,8 +39,7 @@
             ISI Monitor <span class="text-gradient">3D</span>
           </h1>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-4 max-w-md">
-            L'entrepôt en jumeau numérique : deux caméras calibrées, des positions métriques,
-            des sorties que les machines consomment.
+            Deux caméras calibrées, un repère métrique — des données prêtes pour les machines.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">2 CAMÉRAS RTSP</span>
@@ -60,8 +59,8 @@
             Une calibration, deux requêtes.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            isiCal guide l'opérateur : intrinsèques ChArUco, extrinsèques AprilGrid,
-            ancrage du sol à Z&nbsp;=&nbsp;0. L'entrepôt devient un repère métrique unique.
+            Calibration guidée (ChArUco + AprilGrid) pour ancrer le sol à Z&nbsp;=&nbsp;0 en un seul
+            repère métrique.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">CHARUCO · APRILGRID</span>
@@ -78,9 +77,8 @@
             Palette, carton, polybag.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            Détection par zones (crops recadrés, une inférence batchée) : YOLO26-seg &amp;
-            RF-DETR-seg servis par ONNX Runtime, données préparées par isiGen
-            (SDXL&nbsp;+&nbsp;ControlNet&nbsp;+&nbsp;SAM2).
+            Détection par zones en batch via ONNX Runtime (YOLO26-seg / RF-DETR-seg), enrichie par
+            isiGen.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">mAP@0.5 · 0,977</span>
@@ -97,8 +95,7 @@
             Des pixels aux mètres.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            Homographie sol en continu, triangulation DLT à la demande, ByteTrack en
-            coordonnées métriques : identités stables, zones, états de palettes.
+            Homographie sol en continu, triangulation DLT à la demande et ByteTrack en mètres.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">HOMOGRAPHIE</span>
@@ -115,8 +112,7 @@
             Des sorties que les machines consomment.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            JSON versionné publié en UDP/MQTT vers AGV &amp; WMS —
-            40,3&nbsp;ms de médiane capture→publication, pour une cible à 200&nbsp;ms.
+            Flux JSON publié en UDP/MQTT vers AGV et WMS — 40,3&nbsp;ms médiane (cible &lt;&nbsp;200&nbsp;ms).
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">MÉDIANE 40,3 MS</span>
@@ -143,9 +139,8 @@
           Un flux de données, <span class="text-gradient">six modules</span>
         </h2>
         <p class="text-muted max-w-2xl mt-5 leading-relaxed" data-reveal data-delay="2">
-          Calibration et entraînement hors ligne, perception et géométrie en ligne — reliés par
-          deux contrats figés (calibration.json, schéma JSON versionné). Le moteur métrique
-          n'importe ni CUDA ni bibliothèque d'inférence.
+          Six briques découplées autour de deux contrats figés : <span class="text-mist">calibration.json</span>
+          et un schéma JSON versionné.
         </p>
 
         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
@@ -153,9 +148,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">01 · Hors ligne</p>
             <h3 class="font-display text-xl font-semibold mt-3">isiCal</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Studio web de calibration guidée : capture auto des mires ChArUco (intrinsèques),
-              paires AprilGrid synchronisées (extrinsèques), consensus RANSAC pour ancrer le sol.
-              Sortie : <span class="text-mist">calibration.json</span> — K, D, R, t, H, P par caméra.
+              Studio web de calibration guidée (ChArUco, AprilGrid, RANSAC sol). Génère
+              <span class="text-mist">calibration.json</span> (K, D, R, t, H, P).
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">MULTICAL</span><span class="chip">FASTAPI</span><span class="chip">≤ 2 PX</span>
@@ -166,9 +160,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">02 · Hors ligne</p>
             <h3 class="font-display text-xl font-semibold mt-3">isiGen + isiDet</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Pipeline de données : curation, masques SAM2, LoRA SDXL par classe, génération
-              ControlNet profondeur, filtre CLIP — puis fine-tuning YOLO26-seg / RF-DETR-seg
-              et export ONNX (opset 17, tête brute).
+              Curation, masques SAM2 et données synthétiques (SDXL + ControlNet + LoRA), puis
+              fine-tuning et export ONNX.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">SDXL · CONTROLNET</span><span class="chip">SAM2</span><span class="chip">LORA</span>
@@ -179,9 +172,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">03 · En ligne</p>
             <h3 class="font-display text-xl font-semibold mt-3">isiStream</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Producteur de perception : ingestion RTSP GStreamer (H.264/H.265, NVDEC),
-              détection restreinte aux zones, pose YOLO11, gate de mouvement,
-              heartbeat « vide explicite » — un message de détections par caméra.
+              Capture RTSP GStreamer (NVDEC), détection par zones, pose YOLO11 et filtre de mouvement.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">GSTREAMER</span><span class="chip">ONNX RUNTIME</span><span class="chip">YOLO11-POSE</span>
@@ -192,9 +183,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">04 · En ligne</p>
             <h3 class="font-display text-xl font-semibold mt-3">Backbone métrique</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Le moteur géométrique : homographie sol, fusion multi-caméras (assignation
-              hongroise), triangulation DLT sur abonnement, ByteTrack en mètres avec Kalman.
-              Cinq interfaces à greffons, tout le reste volontairement concret.
+              Homographie sol, fusion multi-caméras, triangulation DLT à la demande et ByteTrack en mètres.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">TRACK2D / 3D</span><span class="chip">KALMAN</span><span class="chip">HONGROIS</span>
@@ -205,9 +194,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">05 · Livraison</p>
             <h3 class="font-display text-xl font-semibold mt-3">isiComms</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Passerelle MQTT → REST pour les AGV et le WMS : topics versionnés, QoS 1 retenu
-              pour les états, reconnexion à backoff exponentiel, UI de sonde et Swagger.
-              La perte du broker ne dégrade que la livraison.
+              Passerelle MQTT → REST (QoS 1 retenu, reconnexion auto, Swagger) pour les AGV et le WMS.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">MOSQUITTO</span><span class="chip">REST v1</span><span class="chip">SCHÉMA v6</span>
@@ -218,9 +205,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">06 · Opérateur</p>
             <h3 class="font-display text-xl font-semibold mt-3">monitor_web</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Dashboard FastAPI + HTMX : vidéo multiplexée sur un seul WebSocket, zones
-              dessinées au clic, grille « étagère » 3×3, démarrage/arrêt des deux processus —
-              et le jumeau numérique Three.js, mètres monde = unités 3D.
+              Dashboard FastAPI + HTMX : flux WebSocket, édition de zones, étagère 3×3 et jumeau 3D Three.js.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">THREE.JS</span><span class="chip">HTMX</span><span class="chip">WEBSOCKET</span>
@@ -250,11 +235,9 @@
               Neuf cellules, un clic.
             </h2>
             <p class="text-muted leading-relaxed mt-5">
-              Les bacs en hauteur échappent à l'homographie sol. L'opérateur clique les
-              quatre coins d'une étagère : le système la découpe en grille 3×3, classe chaque
-              cellule <span class="text-mist">vide / pleine</span> en une seule inférence
-              batchée, et un vote 11/15 stabilise l'état — une main qui passe ne fait pas
-              basculer une cellule.
+              Les bacs en hauteur échappent au sol. On clique 4 coins : le système découpe une grille
+              3×3, classe chaque case <span class="text-mist">vide / pleine</span> en batch et lisse
+              l'état par vote (11/15).
             </p>
             <div class="flex flex-wrap gap-2 mt-6">
               <span class="chip">mAP@0.5 · 0,994</span>
@@ -277,8 +260,7 @@
             </h2>
           </div>
           <p class="font-mono text-xs text-muted max-w-sm" data-reveal data-delay="2">
-            Capture réelle du dashboard : personne suivie (pose + distances métriques),
-            palettes en zones de sortie, AGV en circulation — états publiés en continu.
+            Dashboard en direct : pose humaine, distances métriques, palettes et AGV publiés en continu.
           </p>
         </div>
 
@@ -310,8 +292,7 @@
             </h2>
           </div>
           <p class="font-mono text-xs text-muted max-w-sm" data-reveal data-delay="2">
-            Le parcours complet enregistré : démarrage du nœud, studio de calibration isiCal,
-            dashboard en production, console de flotte AGV.
+            Parcours complet : démarrage, calibration isiCal, dashboard live et flotte AGV.
           </p>
         </div>
 
@@ -349,9 +330,8 @@
           Mesuré en conditions réelles, <span class="text-gradient">pas estimé</span>.
         </h2>
         <p class="text-muted max-w-2xl mt-5 leading-relaxed" data-reveal data-delay="2">
-          Latence relevée passivement sur le heartbeat MQTT de production (310 s, deux caméras,
-          charge complète). Précision détecteurs en validation. Rig de mesure : PC GPU RTX ;
-          cible de production : Jetson Orin NX 16 Go (même ONNX, même calibration, même contrat).
+          Mesuré en charge réelle sur 2 caméras (PC RTX en dev ; même ONNX et même contrat pour
+          Jetson Orin NX 16 Go).
         </p>
 
         <dl class="grid grid-cols-2 lg:grid-cols-4 gap-px mt-12 border border-line rounded-2xl overflow-hidden bg-line" data-reveal data-delay="3">
@@ -381,25 +361,22 @@
           <article class="panel p-6" data-reveal>
             <p class="font-mono text-xs uppercase tracking-widest text-accent">TensorRT vs CUDA</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Inférence isolée <span class="text-mist">3,0× plus rapide</span> en moteur natif
-              TensorRT (4,55 ms vs 13,85 ms à 320 px) — et la preuve que le CPU
-              (letterbox, masques) devient le goulot à 640 px.
+              Inférence <span class="text-mist">3,0× plus rapide</span> en TensorRT natif
+              (4,55 ms vs 13,85 ms à 320 px) — à 640 px, le CPU redevient le goulot.
             </p>
           </article>
           <article class="panel p-6" data-reveal data-delay="1">
             <p class="font-mono text-xs uppercase tracking-widest text-accent">Données synthétiques</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Ablation contrôlée : le synthétique seul s'effondre sur le réel (0,223 mAP),
-              mais en <span class="text-mist">augmentation</span> il gagne
-              <span class="text-mist">+0,05 de rappel</span> (0,941 → 0,962 mAP@0.5).
+              Le synthétique seul ne suffit pas (0,223 mAP), mais en <span class="text-mist">augmentation</span>
+              il ajoute <span class="text-mist">+0,05 de rappel</span> (0,941 → 0,962).
             </p>
           </article>
           <article class="panel p-6" data-reveal data-delay="2">
             <p class="font-mono text-xs uppercase tracking-widest text-accent">Fiabilité industrielle</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              882 tests ; perte d'une caméra : Track2D continue, Track3D se suspend,
-              les identités survivent à la panne <span class="text-mist">et</span> au retour.
-              « Échouer honnêtement » : jamais de sortie silencieusement fausse.
+              882 tests. Si une caméra tombe, Track2D continue, Track3D se met en pause et les IDs
+              survivent au retour.
             </p>
           </article>
         </div>
@@ -414,12 +391,9 @@
           Et sur une ligne de tri&nbsp;? <span class="text-gradient">Une décision par colis.</span>
         </h2>
         <p class="text-muted max-w-2xl mt-5 leading-relaxed" data-reveal data-delay="2">
-          Le même socle détection + déploiement edge alimente
-          <span class="text-mist">IsiDetector</span>, déployé en production sur la ligne de
-          tri d'un client (CPU seul) : chaque colis est classé
-          <span class="text-mist">carton / polybag</span> au franchissement de la ligne de
-          comptage, et une décision UDP part vers l'automate du trieur — dans sa fenêtre de
-          contrôle.
+          Le même cœur détection + edge alimente <span class="text-mist">IsiDetector</span> en
+          production sur CPU seul : chaque colis est classé <span class="text-mist">carton / polybag</span>
+          et déclenche l'automate en UDP.
         </p>
 
         <div class="grid md:grid-cols-2 gap-6 mt-12 items-start">

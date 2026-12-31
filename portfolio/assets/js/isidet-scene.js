@@ -2,8 +2,8 @@
    EDGE VISION — IsiDetector immersive case study (isidet-scene.js)
    Photorealistic studio-lit WebGL stage scrubbed by page scroll
    (exact split-screen positions at x = -1.8 preserved):
-     0. HERO        — Zenithal Multi-Element C-Mount Optics & CMOS Sensor
-     1. SEGMENTER   — Scrolling Conveyor with Realistic Parcels & Instance Masks
+     0. HERO        — Scrolling Conveyor, Zenithal Camera & Parcels (Establishing)
+     1. SEGMENTER   — Close-Up Parcel Segmentation & Instance Masks
      2. COMPRESSER  — Neural Network Pruning & Intel OpenVINO INT8 CPU Module
      3. COMPTER     — ByteTrack & 0.71 ROI Trigger Line with Live Counter HUD
      4. DÉCLENCHER  — Industrial Sorter PLC Control Cabinet & UDP Pulses
@@ -22,7 +22,6 @@ import {
   getPowderCoatMaps,
   makeTextSprite,
   buildContactShadow,
-  buildPhotorealLensAssembly,
   buildIndustrialCamera,
   buildPhotorealParcel,
   buildPhotorealComputeModule,
@@ -127,66 +126,11 @@ function init() {
   scene.add(dustPoints);
 
   /* ==========================================================
-     CHAPTER 0: HERO — Photorealistic Zenithal C-Mount Lens & CMOS
-     Anchored at exact (-1.8, 0.2, 0).
-     ========================================================== */
-  const ch0Group = new THREE.Group();
-  ch0Group.position.set(STAGE_X, 0.2, 0);
-  scene.add(ch0Group);
-
-  const lensRig = buildPhotorealLensAssembly({
-    ringLabel: 'ISIDETECTOR VISION · ZENITHAL 320px · OPENVINO CPU · ',
-    scale: 0.96,
-  });
-  const lensAssembly = lensRig.assembly;
-  lensAssembly.rotation.set(0.22, 0.40, -0.02);
-  ch0Group.add(lensAssembly);
-
-  const reticleMat = new THREE.MeshBasicMaterial({
-    color: ACCENT,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-  });
-  const reticleRing = new THREE.Mesh(new THREE.RingGeometry(1.38, 1.40, 64), reticleMat);
-  reticleRing.position.z = 1.04;
-  lensAssembly.add(reticleRing);
-
-  // Subtle Converging Optical Light Rays
-  const RAY_COUNT = 16;
-  const rayGeo = new THREE.BufferGeometry();
-  const rayPos = [];
-  for (let i = 0; i < RAY_COUNT; i++) {
-    const th = (i / RAY_COUNT) * Math.PI * 2;
-    const rWide = 2.2;
-    rayPos.push(Math.cos(th) * rWide, Math.sin(th) * rWide, 3.0);
-    rayPos.push(Math.cos(th) * 0.9, Math.sin(th) * 0.9, 0.9);
-    rayPos.push(Math.cos(th) * 0.9, Math.sin(th) * 0.9, 0.9);
-    rayPos.push(0, 0, -0.2);
-  }
-  rayGeo.setAttribute('position', new THREE.Float32BufferAttribute(rayPos, 3));
-  const rayMat = new THREE.LineBasicMaterial({
-    color: ACCENT,
-    transparent: true,
-    opacity: 0.30,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  lensAssembly.add(new THREE.LineSegments(rayGeo, rayMat));
-
-  const { sprite: ch0HudSprite, mat: ch0HudMat } = makeTextSprite(
-    ['CAMÉRA ZÉNITHALE · ROI 320 PX', '1 DÉCISION / COLIS · CPU SEUL'],
-    { scale: 0.23 }
-  );
-  ch0HudSprite.position.set(0.2, -1.28, 0.9);
-  lensAssembly.add(ch0HudSprite);
-
-  /* ==========================================================
-     SHARED SORTING LINE CELL (Ch 1 SEGMENTER, Ch 3 COMPTER, Ch 4 DÉCLENCHER)
+     SHARED SORTING LINE CELL (Ch 0 HERO, Ch 1 SEGMENTER, Ch 3 COMPTER, Ch 4 DÉCLENCHER)
      Anchored at exact x = -1.8!
      ========================================================== */
   const cellGroup = new THREE.Group();
-  cellGroup.visible = false;
+  cellGroup.visible = true;
   scene.add(cellGroup);
 
   cellGroup.add(buildIndustrialFloor(12, STAGE_X, -1.2, 0));
@@ -310,7 +254,7 @@ function init() {
   conveyorGroup.add(flashPad);
 
   const { sprite: lineHud, mat: lineHudMat } = makeTextSprite(
-    ['LIGNE DE COMPTAGE · 0.71 ROI', 'BORD AVANT · BYTETRACK'],
+    ['LIGNE 0.71 · BORD AVANT'],
     { scale: 0.19 }
   );
   lineHud.position.set(0.55, BELT_Y + 0.55, TRIGGER_Z + 0.25);
@@ -406,9 +350,9 @@ function init() {
   }
 
   const parcels = [
-    buildParcelItem('carton', '#14 carton 0.97 [YOLO26-seg]', 0.0, 0),
-    buildParcelItem('polybag', '#11 polybag 0.95 [RF-DETR]', 2.45, 1),
-    buildParcelItem('carton', '#19 carton 0.98 [YOLO26-seg]', 4.9, 2),
+    buildParcelItem('carton', 'carton 97%', 0.0, 0),
+    buildParcelItem('polybag', 'polybag 95%', 2.45, 1),
+    buildParcelItem('carton', 'carton 98%', 4.9, 2),
   ];
 
   // Photorealistic Rittal-style Industrial Sorter PLC Control Cabinet (Chapter 4 DÉCLENCHER)
@@ -530,14 +474,14 @@ function init() {
   plcGroup.add(plcShadow);
 
   const { sprite: plcHud, mat: plcHudMat } = makeTextSprite(
-    ['AUTOMATE DU TRIEUR · IsiCom', 'UDP ~70 OCTETS · 78 µs MÉD'],
+    ['PLC · UDP 78 µs'],
     { scale: 0.2 }
   );
   plcHud.position.set(0, 2.08, 0);
   plcGroup.add(plcHud);
 
   const { sprite: winHud, mat: winHudMat } = makeTextSprite(
-    ['FENÊTRE 600–1100 ms · 1 DÉCISION / COLIS'],
+    ['FENÊTRE 600–1100 ms'],
     { scale: 0.17, color: MIST_HEX }
   );
   winHud.position.set(-0.3, 0.35, 0.65);
@@ -634,9 +578,9 @@ function init() {
 
   // Photorealistic Intel OpenVINO INT8 Industrial CPU Compute Module
   const cpuGroup = buildPhotorealComputeModule({
-    title: 'OPENVINO INT8 ENGINE',
-    subtitle: 'NNCF QUANTIZED · VNNI',
-    spec: '11 Mo → 2.8 Mo · 21–23 IM/S',
+    title: 'OPENVINO INT8',
+    subtitle: 'NNCF · CPU EDGE',
+    spec: '11 Mo → 2.8 Mo',
   });
   cpuGroup.position.set(0, -0.2, 0);
   cpuGroup.scale.setScalar(0.001);
@@ -650,14 +594,14 @@ function init() {
   );
 
   const { sprite: fp32Badge, mat: fp32Mat } = makeTextSprite(
-    ['FP32 BASELINE · ONNX', '11.0 Mo · CPU SITE'],
+    ['FP32 · 11.0 Mo'],
     { scale: 0.2, color: MIST_HEX }
   );
   fp32Badge.position.set(-1.25, 0.9, 0);
   nnGroup.add(fp32Badge);
 
   const { sprite: int8Badge, mat: int8Mat } = makeTextSprite(
-    ['INT8 NNCF · OPENVINO IR', '2.8 Mo (÷4) · 21–23 IM/S', '~3× PLUS RAPIDE SUR VNNI'],
+    ['INT8 · 2.8 Mo (÷4)'],
     { scale: 0.22, color: ACCENT_HEX }
   );
   int8Badge.position.set(1.25, 0.85, 0);
@@ -667,8 +611,8 @@ function init() {
      CAMERA RIG — Exact keyframes preserved
      ========================================================== */
   const CAMERA_KEYS = [
-    { at: 0.00, pos: new THREE.Vector3(0, 0.8, 7.8), look: new THREE.Vector3(0, 0.15, 0) },
-    { at: 0.25, pos: new THREE.Vector3(0, 1.9, 7.2), look: new THREE.Vector3(0, -0.35, 0) },
+    { at: 0.00, pos: new THREE.Vector3(0, 2.15, 7.9), look: new THREE.Vector3(0, -0.25, 0) },
+    { at: 0.25, pos: new THREE.Vector3(0, 1.85, 7.0), look: new THREE.Vector3(0, -0.35, 0) },
     { at: 0.46, pos: new THREE.Vector3(0, 0.9, 6.8), look: new THREE.Vector3(0, -0.05, 0) },
     { at: 0.66, pos: new THREE.Vector3(0, 2.0, 6.8), look: new THREE.Vector3(0, -0.30, 0.35) },
     { at: 0.92, pos: new THREE.Vector3(0, 1.75, 7.4), look: new THREE.Vector3(0, -0.25, 0.2) },
@@ -792,19 +736,6 @@ function init() {
     dustPoints.rotation.y = t * 0.016;
     dustPoints.rotation.x = t * 0.008;
 
-    // --- CHAPTER 0: HERO (Zenithal Optics & CMOS Sensor) ---
-    const ch0Alpha = 1 - smoothstep(0.12, 0.16, p);
-    ch0Group.visible = ch0Alpha > 0.001;
-    if (ch0Group.visible) {
-      ch0Group.position.y = 0.2 - (1 - ch0Alpha) * 0.3;
-      lensAssembly.rotation.y = 0.36 + p * 0.45 + Math.sin(t * 0.5) * 0.04;
-      lensRig.irisGroup.rotation.z = Math.sin(t * 0.85) * 0.12;
-      lensRig.setOpacity(ch0Alpha);
-      rayMat.opacity = 0.30 * ch0Alpha;
-      reticleMat.opacity = 0.42 * ch0Alpha;
-      ch0HudMat.opacity = 0.9 * ch0Alpha;
-    }
-
     // --- CHAPTER 2: COMPRESSER (Neural Network + OpenVINO INT8 CPU) ---
     const ch2Alpha = smoothstep(0.36, 0.40, p) * (1 - smoothstep(0.52, 0.56, p));
     ch2Group.visible = ch2Alpha > 0.001;
@@ -825,8 +756,8 @@ function init() {
       int8Mat.opacity = ch2Alpha;
     }
 
-    // --- SORTING LINE CELL (Ch 1 [0.16..0.36] and Ch 3–4 [0.56..1.00]) ---
-    const cellWin1 = smoothstep(0.16, 0.20, p) * (1 - smoothstep(0.32, 0.36, p));
+    // --- SORTING LINE CELL (Ch 0–1 [0.00..0.36] and Ch 3–4 [0.56..1.00]) ---
+    const cellWin1 = 1 - smoothstep(0.32, 0.36, p);
     const cellWin2 = smoothstep(0.56, 0.60, p);
     const cellAlpha = Math.max(cellWin1, cellWin2);
     cellGroup.visible = cellAlpha > 0.001;

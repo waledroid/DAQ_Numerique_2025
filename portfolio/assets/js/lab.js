@@ -343,7 +343,7 @@ function attachOverlay(el) {
     ctx.moveTo(x, y + c); ctx.lineTo(x, y); ctx.lineTo(x + c, y);
     ctx.moveTo(x + w - c, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - c);
     ctx.stroke();
-    const text = b.label + ' ' + b.conf.toFixed(2);
+    const text = b.label + ' ' + Math.round(b.conf * 100) + '%';
     ctx.font = '11px "JetBrains Mono", monospace';
     const tw = ctx.measureText(text).width + 12;
     ctx.fillStyle = 'rgba(163,230,53,0.88)';
@@ -522,7 +522,7 @@ function initWebcam() {
       ctx.strokeStyle = ACCENT_CSS; ctx.lineWidth = 1;
       ctx.shadowColor = 'rgba(163,230,53,0.5)'; ctx.shadowBlur = 6;
       ctx.strokeRect(x, y, w, h); ctx.shadowBlur = 0;
-      const text = b.label + ' ' + b.conf.toFixed(2);
+      const text = b.label + ' ' + Math.round(b.conf * 100) + '%';
       ctx.font = '11px "JetBrains Mono", monospace';
       const tw = ctx.measureText(text).width + 12;
       ctx.fillStyle = 'rgba(163,230,53,0.88)'; ctx.fillRect(x, y - 16, tw, 16);

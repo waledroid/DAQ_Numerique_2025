@@ -175,8 +175,8 @@ function init() {
   hudGroup.add(new THREE.Mesh(new THREE.RingGeometry(1.42, 1.438, 72), reticleMat));
 
   const { sprite: ch0HudSprite, mat: ch0HudMat } = makeTextSprite(
-    ['FOV 62.4° · f=16mm · F/1.4', 'EXPOSURE 1/250s · ISO 100'],
-    { scale: 0.24 }
+    ['16mm F/1.4 · FOV 62.4°'],
+    { scale: 0.22 }
   );
   ch0HudSprite.position.set(1.4, -0.92, 0);
   ch0HudMat.opacity = 0.88;
@@ -318,9 +318,9 @@ function init() {
   const parcelMini = buildPhotorealParcel('carton', [0.42, 0.30, 0.44], 2);
 
   const parcels = [
-    { mesh: parcelCarton, baseZ: 0.0, label: 'carton 0.98 [YOLO11]', dims: [0.60, 0.42, 0.70] },
-    { mesh: parcelPolybag, baseZ: 2.5, label: 'polybag 0.94 [RF-DETR]', dims: [0.52, 0.28, 0.62] },
-    { mesh: parcelMini, baseZ: 5.0, label: 'colis 0.96 [60 FPS]', dims: [0.46, 0.36, 0.48] },
+    { mesh: parcelCarton, baseZ: 0.0, label: 'carton 98%', dims: [0.60, 0.42, 0.70] },
+    { mesh: parcelPolybag, baseZ: 2.5, label: 'polybag 94%', dims: [0.52, 0.28, 0.62] },
+    { mesh: parcelMini, baseZ: 5.0, label: 'colis 96%', dims: [0.46, 0.36, 0.48] },
   ];
 
   parcels.forEach((p) => {
@@ -368,7 +368,7 @@ function init() {
   agvBox.position.y = (agv.AGV_H + 0.75) / 2;
   agvGroup.add(agvBox);
 
-  const { sprite: agvLabel, mat: agvLabelMat } = makeTextSprite(['AGV FLEET 0.95 [60 FPS]'], {
+  const { sprite: agvLabel, mat: agvLabelMat } = makeTextSprite(['agv 95%'], {
     scale: 0.16,
   });
   agvLabel.position.set(0, agv.AGV_H + 0.86, 0);
@@ -449,8 +449,8 @@ function init() {
   // 2. Photorealistic NVIDIA Jetson Orin SoC Compute Module
   const jetsonGroup = buildPhotorealComputeModule({
     title: 'NVIDIA JETSON ORIN',
-    subtitle: 'INT8 TENSORRT ENGINE',
-    spec: 'QUANTIZED QDQ · 60 FPS',
+    subtitle: 'INT8 TENSORRT',
+    spec: 'INT8 QDQ · EDGE',
   });
   jetsonGroup.position.set(0, -0.2, 0);
   jetsonGroup.scale.setScalar(0.001);
@@ -468,14 +468,14 @@ function init() {
 
   // Floating Benchmark Badges
   const { sprite: fp32Badge, mat: fp32Mat } = makeTextSprite(
-    ['FP32 BASELINE', '48.2 MB · 28.4 ms'],
+    ['FP32 · 48.2 Mo'],
     { scale: 0.2, color: '#f2f4f7' }
   );
   fp32Badge.position.set(-1.4, 0.9, 0);
   nnGroup.add(fp32Badge);
 
   const { sprite: int8Badge, mat: int8Mat } = makeTextSprite(
-    ['INT8 QUANTIZED', '7.1 MB · 6.2 ms', '−40% LATENCY · 4.2× FPS'],
+    ['INT8 · 7.1 Mo', '−40 % latence'],
     { scale: 0.22, color: ACCENT_HEX }
   );
   int8Badge.position.set(1.4, 0.85, 0);

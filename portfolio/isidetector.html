@@ -39,8 +39,7 @@
             Isi<span class="text-gradient">Detector</span>
           </h1>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-4 max-w-md">
-            Un colis, une décision. Déployé en production sur la ligne de tri d'un client —
-            sans GPU, sur le CPU du site.
+            Un colis, une décision — en production sur convoyeur, sur CPU seul.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">PRODUCTION</span>
@@ -60,9 +59,8 @@
             Voir chaque colis.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            Segmentation d'instances YOLO26-seg / RF-DETR au-dessus du convoyeur :
-            chaque colis classé <span class="text-mist">carton</span> ou
-            <span class="text-mist">polybag</span>, masque et boîte au fil de l'eau.
+            Chaque colis sur le tapis est segmenté et classé <span class="text-mist">carton</span> ou
+            <span class="text-mist">polybag</span> en direct.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">mAP@0.5 · 0,950 DÉPLOYÉ</span>
@@ -79,9 +77,8 @@
             Tenir sur le CPU du site.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            Pas de GPU sur site : OpenVINO sert le modèle à 21–23&nbsp;im/s sur le PC
-            industriel de la ligne, et la quantification NNCF INT8 le réduit de
-            11&nbsp;Mo à 2,8&nbsp;Mo (~3× plus rapide sur Intel VNNI).
+            Sans GPU sur site : OpenVINO tourne sur le PC industriel, et l'INT8 NNCF divise le modèle
+            par 4 (11&nbsp;Mo → 2,8&nbsp;Mo).
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">OPENVINO · CPU</span>
@@ -98,10 +95,8 @@
             Un franchissement, un événement.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            ByteTrack suit chaque colis ; l'événement part quand le
-            <span class="text-mist">bord avant</span> franchit la ligne — placée à
-            <span class="text-mist">0,71</span> de la ROI par une étude sur 35 pistes
-            et 2&nbsp;609 détections du site.
+            ByteTrack suit chaque colis et déclenche dès que le <span class="text-mist">bord avant</span>
+            franchit la ligne (0,71 de la ROI).
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip">BYTETRACK</span>
@@ -118,8 +113,8 @@
             Dans la fenêtre de l'automate.
           </h2>
           <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-            Un datagramme UDP (~70&nbsp;octets) par colis, émis en 78&nbsp;µs médians —
-            calé dans la fenêtre de contrôle 600–1&nbsp;100&nbsp;ms du trieur.
+            Un paquet UDP (~70&nbsp;octets) en 78&nbsp;µs médiane, calé dans la fenêtre
+            600–1&nbsp;100&nbsp;ms de l'automate.
           </p>
           <div class="flex flex-wrap gap-2 mt-6">
             <span class="chip" style="text-transform:none">UDP · 78 µs MÉD</span>
@@ -146,9 +141,8 @@
           De la caméra à l'automate, <span class="text-gradient">une chaîne courte</span>
         </h2>
         <p class="text-muted max-w-2xl mt-5 leading-relaxed" data-reveal data-delay="2">
-          Le même cœur détection + déploiement edge qu'ISI Monitor 3D — mais ici la sortie
-          n'est pas une position : c'est <span class="text-mist">un événement de tri par
-          colis</span>, minuté pour l'automate.
+          Même socle edge qu'ISI Monitor 3D, mais ici une seule sortie :
+          <span class="text-mist">un événement de tri minuté par colis</span>.
         </p>
 
         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
@@ -156,9 +150,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">01 · Acquisition</p>
             <h3 class="font-display text-xl font-semibold mt-3">Caméra zénithale</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Une caméra au-dessus du convoyeur, quatre sources interchangeables dans la
-              plateforme : caméra du site, image, vidéo, webcam — pour rejouer et valider
-              hors production.
+              Caméra fixe au-dessus du convoyeur, plus modes replay (vidéo, image, webcam) pour
+              valider hors ligne.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">RTSP</span><span class="chip">REPLAY</span><span class="chip">ROI</span>
@@ -169,8 +162,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">02 · Détection</p>
             <h3 class="font-display text-xl font-semibold mt-3">Moteur de segmentation</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              YOLO26-seg &amp; RF-DETR configurables, servis en multi-backend — ONNX Runtime,
-              OpenVINO, TensorRT — le même modèle du PC d'entraînement au CPU du site.
+              YOLO26-seg &amp; RF-DETR sur ONNX Runtime, OpenVINO ou TensorRT — un seul modèle du
+              labo au site.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">YOLO26-SEG</span><span class="chip">RF-DETR</span><span class="chip">MULTI-BACKEND</span>
@@ -181,9 +174,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">03 · MLOps</p>
             <h3 class="font-display text-xl font-semibold mt-3">Compression &amp; benchmark</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Outil TUI et scriptable : FP16, INT8 dynamique &amp; QDQ statique par canal,
-              simplification de graphe, export OpenVINO IR — puis benchmark (médiane/p95/FPS)
-              et validation d'accuracy contre la référence FP32.
+              Outil TUI/CLI : FP16, INT8 QDQ, onnxsim, OpenVINO IR, puis benchmark et contrôle
+              d'accuracy vs FP32.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">INT8/FP16</span><span class="chip">ONNXSIM</span><span class="chip">VERDICT GOOD</span>
@@ -194,9 +186,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">04 · Comptage</p>
             <h3 class="font-display text-xl font-semibold mt-3">Suivi &amp; franchissement</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              ByteTrack associe les détections en pistes ; mémoire du « déjà vu avant la
-              ligne » pour tolérer les trous de détection — jamais deux événements pour le
-              même colis.
+              ByteTrack avec mémoire de passage pour résister aux frames sautées — zéro doublon par colis.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">BYTETRACK</span><span class="chip">ANTI-DOUBLON</span><span class="chip">SEQ MONOTONE</span>
@@ -207,9 +197,8 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">05 · Déclenchement</p>
             <h3 class="font-display text-xl font-semibold mt-3">IsiCom → automate</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Un datagramme UDP par décision — classe, séquence, id de piste, horodatage —
-              consommé par le récepteur du client et relayé à l'automate du trieur dans sa
-              fenêtre de contrôle.
+              Un paquet UDP (classe, séquence, ID, timestamp) consommé par le récepteur et relayé au
+              trieur.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">UDP ~70 OCTETS</span><span class="chip">PLC</span><span class="chip" style="text-transform:none">78 µs MÉD</span>
@@ -220,9 +209,7 @@
             <p class="font-mono text-xs uppercase tracking-widest text-accent">06 · Opérateur</p>
             <h3 class="font-display text-xl font-semibold mt-3">Plateforme visionAI</h3>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Interface web bilingue FR/EN : inférence en direct avec compteurs, page
-              performance (FPS, latence, confiance, percentiles UDP), analytique et
-              paramètres — le poste de pilotage de la ligne.
+              Interface web FR/EN : direct, compteurs, métriques (latence, UDP), historique et réglages.
             </p>
             <div class="flex flex-wrap gap-2 mt-5">
               <span class="chip">LIVE</span><span class="chip">PERFORMANCE</span><span class="chip">FR / EN</span>
@@ -243,8 +230,7 @@
             </h2>
           </div>
           <p class="font-mono text-xs text-muted max-w-sm" data-reveal data-delay="2">
-            Capture réelle : un polybag détecté, compté et journalisé — le datagramme
-            apparaît dans le récepteur PLC à l'instant du franchissement.
+            Capture réelle : polybag détecté, compté et transmis au récepteur PLC à l'instant du passage.
           </p>
         </div>
 
@@ -276,8 +262,7 @@
             </h2>
           </div>
           <p class="font-mono text-xs text-muted max-w-sm" data-reveal data-delay="2">
-            Le tour complet de la plateforme : inférence en direct, cartons et polybags
-            comptés, page performance (FPS, percentiles UDP), analytique et paramètres.
+            Tour complet : live, comptage cartons/polybags, monitoring et réglages.
           </p>
         </div>
 
@@ -315,9 +300,8 @@
           En production, <span class="text-gradient">sans surveillance</span>.
         </h2>
         <p class="text-muted max-w-2xl mt-5 leading-relaxed" data-reveal data-delay="2">
-          Sessions de production multi-heures sans intervention, événements journalisés côté
-          client. Précision détecteur en validation ; le comptage lui-même n'a pas de vérité
-          terrain étiquetée — les chiffres comparent des configurations, honnêtement.
+          Sessions multi-heures sans surveillance sur site. Précision mesurée en validation ; les
+          essais de comptage comparent des configs sans vérité terrain.
         </p>
 
         <dl class="grid grid-cols-2 lg:grid-cols-4 gap-px mt-12 border border-line rounded-2xl overflow-hidden bg-line" data-reveal data-delay="3">
@@ -347,25 +331,22 @@
           <article class="panel p-6" data-reveal>
             <p class="font-mono text-xs uppercase tracking-widest text-accent">La ligne à 0,71</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Position choisie par une étude de placement sur trois clips du site
-              (35 pistes, 2 609 détections) : l'ancre <span class="text-mist">bord
-              avant</span> se concentre à 0,70–0,72, là où un ancrage centre se disperse.
+              Calée sur 3 clips terrain (35 pistes, 2 609 détections) : le <span class="text-mist">bord avant</span>
+              reste stable à 0,70–0,72, contrairement au centre.
             </p>
           </article>
           <article class="panel p-6" data-reveal data-delay="1">
             <p class="font-mono text-xs uppercase tracking-widest text-accent">CLAHE : désactivé</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Contre-intuitif et mesuré : activer l'égalisation de contraste
-              <span class="text-mist">réduisait</span> les comptages de cartons de 21 %
-              sur le même clip. En production : off.
+              Mesuré sur le même clip : le contraste adaptatif <span class="text-mist">réduisait</span>
+              les cartons comptés de 21 %. Coupé en prod.
             </p>
           </article>
           <article class="panel p-6" data-reveal data-delay="2">
             <p class="font-mono text-xs uppercase tracking-widest text-accent">Timing avant tout</p>
             <p class="text-muted text-sm leading-relaxed mt-3">
-              Une classification n'a de valeur que si elle arrive dans la fenêtre
-              600–1 100 ms de l'automate — stations à ~1 100 ms d'écart, transit ~14 s.
-              La vision devient un maillon de la boucle de contrôle.
+              Un bon label ne sert à rien hors délai : il doit arriver dans la fenêtre
+              600–1 100 ms de l'automate.
             </p>
           </article>
         </div>
@@ -384,9 +365,8 @@
                 Et dans l'entrepôt&nbsp;? Des positions métriques.
               </h2>
               <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
-                Le même socle détection + edge alimente <span class="text-mist">ISI Monitor
-                3D</span> : suivi métrique multi-caméras, jumeau numérique et états de zones
-                publiés vers AGV &amp; WMS.
+                Le même cœur alimente <span class="text-mist">ISI Monitor 3D</span> : suivi métrique
+                multi-caméras, jumeau 3D et états publiés vers AGV &amp; WMS.
               </p>
             </div>
             <div class="flex lg:justify-end">
@@ -412,8 +392,7 @@
               </h2>
               <p class="text-muted text-sm sm:text-base leading-relaxed mt-3">
                 <em>Metric Multi-Camera Warehouse Monitoring and Real-Time Conveyor Parcel
-                Sorting on Edge Hardware</em> — IsiDetector y est le « Système B » :
-                déploiement CPU, étude de placement de ligne, sessions de production.
+                Sorting on Edge Hardware</em> — IsiDetector y est détaillé en « Système B ».
               </p>
               <p class="font-mono text-xs text-muted mt-5 leading-relaxed">
                 Abdullahi Adewale Atanda (Université Grenoble Alpes) · Yang Niu (ISITEC

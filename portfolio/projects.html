@@ -105,11 +105,9 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">ISI Monitor 3D</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Système de vision industrielle multi-caméras pour entrepôt : ingestion RTSP, suivi
-                métrique 2D/3D en temps réel — homographie, fusion multi-caméras, triangulation DLT —
-                publication UDP/MQTT vers AGV/WMS et jumeau numérique 3D pour l'opérateur. Avec
-                <span class="text-mist">isiCal</span> (studio de calibration guidée ChArUco/Multical) et
-                <span class="text-mist">isiGen</span> (données synthétiques SDXL + ControlNet + SAM2).
+                Vision multi-caméras d'entrepôt : suivi métrique 2D/3D temps réel, alertes MQTT vers
+                AGV/WMS et jumeau 3D. Livré avec <span class="text-mist">isiCal</span> (calibration
+                guidée) et <span class="text-mist">isiGen</span> (données synthétiques).
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Python</span><span class="chip">YOLO11/RF-DETR</span><span class="chip">ONNX Runtime/OpenVINO</span>
@@ -142,10 +140,8 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">IsiDetector</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Moteur de segmentation d'instances configurable (YOLO &amp; RF-DETR) pour la détection de
-                colis sur convoyeur — mAP@50 ≈ 0,96 en validation. Comptage par franchissement de ligne
-                (ByteTrack) déclenchant un trigger UDP vers l'automate de tri ; pipeline entraînement →
-                compression INT8/FP16 → déploiement multi-backend (ONNX, OpenVINO, TensorRT). Mission Isitec.
+                Segmentation de colis sur convoyeur (mAP@50 ≈ 0,96) déployée sur CPU. Comptage
+                ByteTrack et signal UDP direct vers l'automate de tri, avec compression FP16/INT8.
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Python</span><span class="chip">YOLO</span><span class="chip">RF-DETR</span>
@@ -187,9 +183,8 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">izifill (izi_filler)</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Extension Chrome (MV3) bilingue FR/EN qui automatise le remplissage des formulaires de
-                candidature en quelques minutes — code couleur de confiance, mémoire Q→R et suivi local
-                sans serveur.
+                Extension Chrome FR/EN qui remplit vos candidatures en un clic — code couleur de
+                confiance, mémoire Q→R et suivi 100&nbsp;% local.
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">TypeScript</span><span class="chip">Chrome MV3</span><span class="chip">WXT</span>
@@ -231,10 +226,8 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">Compression &amp; benchmark de modèles</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Outil interactif (TUI Rich) et scriptable pour préparer les modèles au déploiement
-                edge : conversion FP16, quantification INT8 (dynamique &amp; QDQ statique par canal),
-                simplification de graphe et export OpenVINO IR — puis benchmark (médiane/p95/FPS) et
-                validation d'accuracy contre la référence FP32. Architecture à plugins. Mission Isitec.
+                Outil TUI/CLI pour préparer vos modèles à l'edge : conversion FP16, quantification
+                INT8, export OpenVINO, benchmark et contrôle d'accuracy face au FP32.
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Python</span><span class="chip">ONNX Runtime</span><span class="chip">INT8/FP16</span>
@@ -257,8 +250,7 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">ROSBot Harmony</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Système autonome de communication inter-robots, coordonnant plusieurs agents pour
-                des tâches partagées en temps réel.
+                Communication autonome entre robots pour coordonner des tâches partagées en temps réel.
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Python</span><span class="chip">ROS</span><span class="chip">PyTorch</span>
@@ -280,8 +272,7 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">Tri des déchets en temps réel</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Amélioration de la précision de segmentation par compression de modèles, pour une
-                détection fiable et rapide sur flux vidéo.
+                Compression de modèles de segmentation pour trier les déchets en direct sur flux vidéo.
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Roboflow</span><span class="chip">PyTorch</span><span class="chip">Transformers</span>
@@ -304,8 +295,8 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">Compression de ViT lourds pour l'edge</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Distillation de connaissances sur Vision Transformers lourds pour le déploiement sur
-                Jetson. Travaux issus de la thèse M2 et de la mission WASORIA.
+                Distillation de Vision Transformers lourds pour tourner en temps réel sur Jetson
+                (thèse M2 · WASORIA).
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Distillation</span><span class="chip">TensorRT</span><span class="chip">Jetson</span>
@@ -333,8 +324,7 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">Calculatrice</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Calculatrice web responsive développée dans le cadre du DAQ Numérique
-                (Chalon-sur-Saône, 2025). Logique JavaScript et interface épurée.
+                Calculatrice web responsive en JavaScript pur (DAQ Numérique, 2025).
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">HTML</span><span class="chip">CSS</span><span class="chip">JavaScript</span>
@@ -369,8 +359,7 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">CodaQ Formation</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Maquette Figma et site vitrine pour un organisme de formation, réalisé dans le cadre
-                du DAQ Numérique (Chalon-sur-Saône, 2025).
+                Maquette Figma et site vitrine pour un centre de formation (DAQ Numérique, 2025).
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">Figma</span><span class="chip">HTML</span><span class="chip">CSS</span>
@@ -405,8 +394,7 @@
             <div class="p-6 flex flex-col flex-1">
               <h2 class="font-display text-xl font-semibold">HiveGames UI</h2>
               <p class="text-muted text-sm mt-3 leading-relaxed flex-1">
-                Interface utilisateur React pour une plateforme de jeux, construite avec une approche
-                composants. DAQ Numérique (Chalon-sur-Saône, 2025).
+                Interface React modulaire pour une plateforme de jeux (DAQ Numérique, 2025).
               </p>
               <div class="flex flex-wrap gap-2 mt-5">
                 <span class="chip">React</span><span class="chip">JavaScript</span><span class="chip">CSS</span>
@@ -443,8 +431,7 @@
             Un projet de vision ou d'edge-AI en tête&nbsp;?
           </h2>
           <p class="text-muted max-w-xl mx-auto mt-5">
-            Disponible pour un entretien. Discutons de la façon dont la recherche peut atterrir sur
-            votre matériel.
+            Disponible pour un entretien — parlons de vos déploiements terrain.
           </p>
           <div class="flex flex-wrap justify-center gap-4 mt-9">
             <a href="contact.html" class="btn" data-magnetic>

@@ -261,7 +261,7 @@ function init() {
   twinCore.add(new THREE.LineSegments(stereoRayGeo, stereoRayMat));
 
   const { sprite: ch0Hud, mat: ch0HudMat } = makeTextSprite(
-    ['JUMEAU NUMÉRIQUE 3D · 2 CAMÉRAS', 'REPÈRE MÉTRIQUE Z = 0 · 40.3 ms'],
+    ['JUMEAU 3D · 2 CAMÉRAS'],
     { scale: 0.22 }
   );
   ch0Hud.position.set(0.2, -1.35, 0.9);
@@ -431,7 +431,7 @@ function init() {
   ch1Group.add(new THREE.LineSegments(calFrustumGeo, calFrustumMat));
 
   const { sprite: resHud, mat: resHudMat } = makeTextSprite(
-    ['isiCal · CHARUCO + APRILGRID', 'RÉSIDU 1.176 px · SOL Z = 0'],
+    ['isiCal · 1.18 px'],
     { scale: 0.22 }
   );
   resHud.position.set(0, 0.15, 1.15);
@@ -474,8 +474,8 @@ function init() {
   const meshPoly = buildPhotorealParcel('polybag', [0.48, 0.20, 0.56], 1);
 
   const ch2Parcels = [
-    { mesh: meshCarton, baseZ: 0.0, label: 'carton 0.97 [YOLO26-seg]', dims: [0.58, 0.40, 0.66] },
-    { mesh: meshPoly, baseZ: 3.3, label: 'polybag 0.95 [RF-DETR]', dims: [0.54, 0.26, 0.62] },
+    { mesh: meshCarton, baseZ: 0.0, label: 'carton 97%', dims: [0.58, 0.40, 0.66] },
+    { mesh: meshPoly, baseZ: 3.3, label: 'polybag 95%', dims: [0.54, 0.26, 0.62] },
   ];
   ch2Parcels.forEach((pItem) => {
     pItem.mesh.position.y = BELT_Y + pItem.dims[1] / 2 - 0.01;
@@ -507,7 +507,7 @@ function init() {
   palBox.position.y = 0.34;
   ch2PalletGroup.add(palBox);
 
-  const { sprite: palHud, mat: palHudMat } = makeTextSprite(['palette 0.98 · mAP 0.977'], {
+  const { sprite: palHud, mat: palHudMat } = makeTextSprite(['palette 97.7%'], {
     scale: 0.17,
   });
   palHud.position.set(0, 0.86, 0);
@@ -633,7 +633,7 @@ function init() {
   rackShadow.position.y = 0.005;
   etagere.add(rackShadow);
 
-  const { sprite: etaHud, mat: etaHudMat } = makeTextSprite(['eta_1 · 3×3 · VIDE / PLEIN'], {
+  const { sprite: etaHud, mat: etaHudMat } = makeTextSprite(['rack 3×3 · 99.4%'], {
     scale: 0.16,
   });
   etaHud.position.set(0, 2.22, 0);
@@ -737,7 +737,7 @@ function init() {
   trackedPallet.add(trBox);
 
   const { sprite: trHud, mat: trHudMat } = makeTextSprite(
-    ['Track3D #7 · ByteTrack', 'X 2.62 m · Y 0.31 m · Z 0.00 m'],
+    ['palette #7 · 98%'],
     { scale: 0.2 }
   );
   trHud.position.set(0, 0.94, 0);
@@ -815,7 +815,7 @@ function init() {
   agvGroup.add(agvBBox);
 
   const { sprite: agvHud, mat: agvHudMat } = makeTextSprite(
-    ['AGV FLEET #4 · UDP / MQTT', 'MÉDIANE 40.3 ms · QoS 1'],
+    ['agv 95%'],
     { scale: 0.2 }
   );
   agvHud.position.set(0, agv4.AGV_H + 0.98, 0);
@@ -877,7 +877,7 @@ function init() {
   gwShadow.position.y = 0.005;
   gateway.add(gwShadow);
 
-  const { sprite: gwHud, mat: gwHudMat } = makeTextSprite(['isiComms · BROKER MQTT / UDP'], {
+  const { sprite: gwHud, mat: gwHudMat } = makeTextSprite(['isiComms · MQTT'], {
     scale: 0.17,
     color: MIST_HEX,
   });

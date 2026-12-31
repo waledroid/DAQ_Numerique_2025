@@ -67,7 +67,7 @@
             <h2 class="font-display text-2xl sm:text-3xl font-semibold mt-3">Nuage de points neuronal</h2>
           </div>
           <p class="font-mono text-xs text-muted max-w-sm">
-            Représentation 3D temps réel — une métaphore des nuages de points exploités en perception robotique et segmentation 3D.
+            Nuage 3D interactif inspiré de la perception LiDAR et robotique.
           </p>
         </div>
 
@@ -76,7 +76,7 @@
           <figcaption class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-line font-mono text-[0.68rem] text-muted">
             <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald inline-block"></span> STAGE · WebGL</span>
             <span class="hidden sm:inline">render: GPU · dpr≤2</span>
-            <span>FPS ~60 · latence ~16 ms</span>
+            <span>temps réel</span>
           </figcaption>
 
           <!-- 3D container (lab.js → #lab-stage). Fallback inside in case WebGL is unavailable. -->
@@ -85,7 +85,7 @@
               <div class="font-mono text-xs text-muted">
                 <i class="fa-solid fa-cube text-accent text-2xl mb-3 block" aria-hidden="true"></i>
                 Initialisation du moteur 3D…<br>
-                <span class="text-[0.65rem]">Si WebGL est indisponible, cette console reste un panneau statique.</span>
+                <span class="text-[0.65rem]">WebGL requis pour le rendu 3D.</span>
               </div>
             </div>
           </div>
@@ -102,7 +102,7 @@
             <figcaption class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-line font-mono text-[0.68rem] text-muted">
               <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-accent inline-block"></span> DETECT · live</span>
               <span class="hidden sm:inline">modèle: ViT-distilled</span>
-              <span>FPS ~30 · latence ~33 ms</span>
+              <span>mode : démo</span>
             </figcaption>
             <!-- lab.js attaches a bounding-box canvas over [data-detect] -->
             <div class="relative">
@@ -115,17 +115,16 @@
             <p class="label">Console 02 · Détection</p>
             <h2 class="font-display text-2xl sm:text-3xl font-semibold mt-3 mb-5">Boîtes englobantes en temps réel</h2>
             <p class="text-muted leading-relaxed">
-              Cette surcouche simule un pipeline de détection : boîtes englobantes, scores de confiance et balayage de scan, rendus directement sur l'image. Elle illustre le travail mené chez
-              <span class="text-mist">WASORIA</span> — distillation de connaissances de ViT lourds vers des modèles compacts, pour
-              <span class="text-mist">+25 % de vitesse de détection</span> et de précision de segmentation.
+              Aperçu d'un pipeline de détection temps réel — inspiré de ma distillation de ViT chez
+              <span class="text-mist">WASORIA</span> (<span class="text-mist">+25&nbsp;% débit, −40&nbsp;% latence</span> sur Jetson).
             </p>
             <ul class="mt-6 space-y-3 font-mono text-sm">
-              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">Tête de détection — boîtes + confiance par objet</span></li>
-              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">Segmentation temps réel — masques compressés</span></li>
-              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">Optimisation edge — TensorRT sur Jetson Orin Nano</span></li>
+              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">Boîtes englobantes + score de confiance</span></li>
+              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">Masques compressés temps réel</span></li>
+              <li class="flex gap-3"><span class="text-accent" aria-hidden="true">▸</span><span class="text-muted">TensorRT sur Jetson Orin Nano</span></li>
             </ul>
             <p class="relative panel rounded-2xl p-4 mt-7 font-mono text-xs text-muted leading-relaxed">
-              Démo simulée à des fins d'illustration : les boîtes sont générées côté navigateur, sans envoyer de données vers un serveur.
+              Démo simulée dans le navigateur — aucune donnée envoyée.
             </p>
           </div>
         </div>
@@ -141,11 +140,11 @@
             <p class="label">Console 03 · Webcam</p>
             <h2 class="font-display text-2xl sm:text-3xl font-semibold mt-3 mb-5">Inférence sur votre flux caméra</h2>
             <p class="text-muted leading-relaxed">
-              Activez votre webcam pour superposer une détection temps réel sur votre propre flux vidéo — exactement le type de traitement déployé sur l'edge en robotique.
+              Testez la surcouche de détection directement sur votre flux caméra.
             </p>
             <p class="relative panel rounded-2xl p-4 mt-6 font-mono text-xs text-muted leading-relaxed">
               <i class="fa-solid fa-shield-halved text-accent mr-1" aria-hidden="true"></i>
-              Le navigateur demandera l'autorisation d'accès à la caméra. Tout s'exécute <span class="text-mist">localement</span> : aucune image n'est enregistrée ni transmise.
+              Exécution <span class="text-mist">100&nbsp;% locale</span> : aucune image enregistrée ni transmise.
             </p>
             <button id="lab-webcam-btn" type="button" aria-pressed="false" aria-label="Activer ou arrêter la webcam pour la démonstration de détection" class="btn btn--ghost mt-7" data-magnetic>
               <i class="fa-solid fa-video" aria-hidden="true"></i> <span data-label>Activer la webcam</span>
@@ -157,7 +156,7 @@
             <figcaption class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-line font-mono text-[0.68rem] text-muted">
               <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald inline-block"></span> WEBCAM · local</span>
               <span class="hidden sm:inline">modèle: ViT-distilled</span>
-              <span>FPS ~24 · latence ~41 ms</span>
+              <span>100 % local</span>
             </figcaption>
             <!-- container queried by lab.js; video + overlay are injected on activation -->
             <div id="lab-webcam" class="relative w-full bg-surface" style="aspect-ratio:16/9;min-height:280px">
@@ -165,7 +164,7 @@
                 <div class="font-mono text-xs text-muted">
                   <i class="fa-solid fa-camera text-accent text-2xl mb-3 block" aria-hidden="true"></i>
                   Caméra en veille<br>
-                  <span class="text-[0.65rem]">Cliquez sur « Activer la webcam ». Sans caméra ou autorisation, cette console reste statique.</span>
+                  <span class="text-[0.65rem]">Cliquez sur « Activer la webcam » pour démarrer.</span>
                 </div>
               </div>
             </div>
@@ -189,12 +188,9 @@
           </div>
         </div>
         <p class="text-muted text-sm mt-6 max-w-2xl leading-relaxed" data-reveal data-delay="2">
-          Ce lab reflète des travaux réels : vision industrielle multi-caméras avec
-          <span class="text-mist">ISI Monitor 3D</span> (calibration guidée isiCal, données synthétiques
-          isiGen), segmentation de colis et compression de modèles (FP16/INT8) avec
-          <span class="text-mist">IsiDetector</span>, compression de ViT lourds pour l'edge
-          (thèse M2 / WASORIA) et communication inter-robots autonome avec
-          <span class="text-mist">ROSBot Harmony</span>.
+          Ce lab reflète mes projets terrain : <span class="text-mist">ISI Monitor 3D</span>,
+          <span class="text-mist">IsiDetector</span>, distillation ViT (<span class="text-mist">WASORIA</span>)
+          et <span class="text-mist">ROSBot Harmony</span>.
           <a href="projects.html" class="link-u text-accent">Explorer les projets</a>.
         </p>
       </div>

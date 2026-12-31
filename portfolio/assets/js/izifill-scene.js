@@ -533,15 +533,15 @@ function init() {
   clipboardRig.add(ch0HaloFrame);
 
   const extBadge = makeTextSprite(
-    ['⚡ izifill · CHROME MV3', 'Formulaire rempli en 1 clic'],
-    { scale: 0.32, color: ACCENT_HEX, border: 'rgba(163,230,53,0.75)' }
+    ['⚡ izifill · 1 CLIC'],
+    { scale: 0.30, color: ACCENT_HEX, border: 'rgba(163,230,53,0.75)' }
   );
   extBadge.sprite.position.set(-0.85, 1.56, 0.45);
   ch0Group.add(extBadge.sprite);
 
   const localBadge = makeTextSprite(
-    ['100% LOCAL · 0 RÉSEAU', 'Profil + CV PDF injectés'],
-    { scale: 0.30, color: EMERALD_HEX, border: 'rgba(52,211,153,0.65)' }
+    ['100% LOCAL · 0 RÉSEAU'],
+    { scale: 0.28, color: EMERALD_HEX, border: 'rgba(52,211,153,0.65)' }
   );
   localBadge.sprite.position.set(0.88, -1.52, 0.45);
   ch0Group.add(localBadge.sprite);
@@ -705,7 +705,7 @@ function init() {
   });
 
   const ch1Hud = makeTextSprite(
-    ['ANALYSE DU PAPIER / DOM → 31 CLÉS FR/EN'],
+    ['DOM → 31 CLÉS FR/EN'],
     { scale: 0.26, color: ACCENT_HEX, border: 'rgba(163,230,53,0.65)' }
   );
   ch1Hud.sprite.position.set(0.0, 1.52, 0.3);
@@ -768,7 +768,7 @@ function init() {
   });
 
   const ch2HudLegend = makeTextSprite(
-    ['● VERT : Profil   ● ORANGE : Déduit   ● ROUGE : Manuel'],
+    ['● VERT   ● ORANGE   ● ROUGE'],
     { scale: 0.26, color: ACCENT_HEX, border: 'rgba(163,230,53,0.65)' }
   );
   ch2HudLegend.sprite.position.set(0.0, -1.58, 0.35);
@@ -1040,8 +1040,8 @@ function init() {
   }
 
   const ch3HudDb = makeTextSprite(
-    ['BASE DE DONNÉES LOCALE (ChunkedStore)', 'Q → R enregistrée pour les prochains formulaires'],
-    { scale: 0.32, color: EMERALD_HEX, border: 'rgba(52,211,153,0.65)' }
+    ['ChunkedStore · Q → R'],
+    { scale: 0.30, color: EMERALD_HEX, border: 'rgba(52,211,153,0.65)' }
   );
   ch3HudDb.sprite.position.set(0.15, 1.48, 0.35);
   ch3Group.add(ch3HudDb.sprite);
@@ -1124,7 +1124,7 @@ function init() {
   trackerRig.add(trackerSheetMesh);
 
   const ch4Hud = makeTextSprite(
-    ['CANDIDATURE CONFIRMÉE → JOURNALISÉE ✔'],
+    ['SUIVI AUTO ✔'],
     { scale: 0.28, color: EMERALD_HEX, border: 'rgba(52,211,153,0.65)' }
   );
   ch4Hud.sprite.position.set(0.0, 1.54, 0.35);

@@ -855,7 +855,7 @@ export function makeTextSprite(lines, opts = {}) {
     const w = ctx.measureText(l).width;
     if (w > maxW) maxW = w;
   });
-  cv.width = Math.max(520, Math.ceil(maxW + 76));
+  cv.width = Math.max(220, Math.ceil(maxW + 68));
   cv.height = 116 * lines.length + 18;
   ctx = cv.getContext('2d');
 
@@ -1972,7 +1972,7 @@ export function buildPhotorealAGV(opts = {}) {
 export function buildPhotorealComputeModule(opts = {}) {
   const title = opts.title || 'NVIDIA JETSON ORIN';
   const subtitle = opts.subtitle || 'INT8 TENSORRT ENGINE';
-  const spec = opts.spec || 'QUANTIZED QDQ · 60 FPS';
+  const spec = opts.spec || 'INT8 QDQ · EDGE';
 
   const group = new THREE.Group();
   const pcbMaps = getPcbMaps();
