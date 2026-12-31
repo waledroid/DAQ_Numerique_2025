@@ -142,7 +142,7 @@ function init() {
   cellGroup.add(floorGrid);
 
   // Elevated Photorealistic Sorting Conveyor (well left of automate cabinet)
-  const CONV_X = STAGE_X - 0.95;
+  const CONV_X = STAGE_X - 1.25;
   const BELT_Y = -0.42;
   const BELT_LEN = 7.4;
   const BELT_W = 0.94;
@@ -309,7 +309,7 @@ function init() {
      Lower bay: dark smoked transparent glass door revealing
      2 big industrial rack-mount PCs inside.
      ---------------------------------------------------------- */
-  const PLC_X = STAGE_X + 1.25;
+  const PLC_X = STAGE_X + 1.65;
   const PLC_Z = 0.25;
   const plcGroup = new THREE.Group();
   plcGroup.position.set(PLC_X, -1.2, PLC_Z);
@@ -1080,10 +1080,10 @@ function init() {
     // Ch 0: Full conveyor + gantry camera + parcels + spaced automate (built-in monitor + smoked lower door)
     {
       at: 0.00,
-      posD: new THREE.Vector3(0.75, 1.58, 8.3),
-      lookD: new THREE.Vector3(0.75, -0.05, 0.15),
-      posM: new THREE.Vector3(-1.65, 1.65, 9.6),
-      lookM: new THREE.Vector3(-1.65, -0.18, 0.15),
+      posD: new THREE.Vector3(1.05, 1.68, 9.2),
+      lookD: new THREE.Vector3(1.05, -0.05, 0.15),
+      posM: new THREE.Vector3(-1.56, 1.75, 10.6),
+      lookM: new THREE.Vector3(-1.56, -0.18, 0.15),
     },
     // Ch 1: Zoom directly into the built-in upper visionAI monitor
     {
@@ -1101,28 +1101,28 @@ function init() {
       posM: new THREE.Vector3(STAGE_X, 0.9, 6.8),
       lookM: new THREE.Vector3(STAGE_X, -0.05, 0),
     },
-    // Ch 3: Counting — 0.71 trigger line + live counter
+    // Ch 3: Counting — 0.71 trigger line
     {
       at: 0.66,
-      posD: new THREE.Vector3(0.45, 1.95, 7.2),
-      lookD: new THREE.Vector3(0.45, -0.25, 0.35),
-      posM: new THREE.Vector3(-2.1, 1.95, 8.2),
-      lookM: new THREE.Vector3(-2.1, -0.30, 0.35),
+      posD: new THREE.Vector3(0.55, 1.95, 7.6),
+      lookD: new THREE.Vector3(0.55, -0.25, 0.35),
+      posM: new THREE.Vector3(-2.35, 1.95, 8.6),
+      lookM: new THREE.Vector3(-2.35, -0.30, 0.35),
     },
     // Ch 4: Triggering — UDP pulses arching from conveyor into automate
     {
       at: 0.92,
-      posD: new THREE.Vector3(0.75, 1.55, 8.1),
-      lookD: new THREE.Vector3(0.75, -0.10, 0.22),
-      posM: new THREE.Vector3(-1.65, 1.60, 9.4),
-      lookM: new THREE.Vector3(-1.65, -0.18, 0.22),
+      posD: new THREE.Vector3(1.05, 1.62, 9.0),
+      lookD: new THREE.Vector3(1.05, -0.10, 0.22),
+      posM: new THREE.Vector3(-1.56, 1.68, 10.4),
+      lookM: new THREE.Vector3(-1.56, -0.18, 0.22),
     },
     {
       at: 1.00,
-      posD: new THREE.Vector3(0.75, 1.62, 8.3),
-      lookD: new THREE.Vector3(0.75, -0.10, 0.22),
-      posM: new THREE.Vector3(-1.65, 1.68, 9.6),
-      lookM: new THREE.Vector3(-1.65, -0.18, 0.22),
+      posD: new THREE.Vector3(1.05, 1.68, 9.2),
+      lookD: new THREE.Vector3(1.05, -0.10, 0.22),
+      posM: new THREE.Vector3(-1.56, 1.75, 10.6),
+      lookM: new THREE.Vector3(-1.56, -0.18, 0.22),
     },
   ];
   const _camLook = new THREE.Vector3();
