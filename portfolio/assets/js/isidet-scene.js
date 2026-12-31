@@ -2,8 +2,8 @@
    EDGE VISION — IsiDetector immersive case study (isidet-scene.js)
    Photorealistic studio-lit WebGL stage scrubbed by page scroll
    (exact split-screen positions at x = -1.8 preserved):
-     0. HERO        — Scrolling Conveyor, Zenithal Camera & Parcels (Establishing)
-     1. SEGMENTER   — Close-Up Parcel Segmentation & Instance Masks
+     0. HERO        — Conveyor, Zenithal Camera, Parcels & Automate (2 CPUs + Monitor)
+     1. SEGMENTER   — Smooth Zoom into Automate Monitor (Live visionAI Interface)
      2. COMPRESSER  — Neural Network Pruning & Intel OpenVINO INT8 CPU Module
      3. COMPTER     — ByteTrack & 0.71 ROI Trigger Line with Live Counter HUD
      4. DÉCLENCHER  — Industrial Sorter PLC Control Cabinet & UDP Pulses
@@ -339,7 +339,9 @@ function init() {
     return {
       group: g,
       cls,
+      labelText,
       baseZ,
+      curZ: baseZ - BELT_LEN / 2,
       halfLen: dims[2] / 2,
       maskMat,
       boxMat,
@@ -355,18 +357,29 @@ function init() {
     buildParcelItem('carton', 'carton 98%', 4.9, 2),
   ];
 
-  // Photorealistic Rittal-style Industrial Sorter PLC Control Cabinet (Chapter 4 DÉCLENCHER)
+  /* ----------------------------------------------------------
+     INDUSTRIAL AUTOMATE CABINET (beside conveyor from Chapter 0)
+     Transparent tempered-glass door revealing 2 big industrial
+     CPUs inside + live visionAI monitor mounted on top.
+     ---------------------------------------------------------- */
+  const PLC_X = STAGE_X + 0.85;
+  const PLC_Z = 0.25;
   const plcGroup = new THREE.Group();
-  plcGroup.position.set(STAGE_X + 0.85, -1.2, 0.35);
+  plcGroup.position.set(PLC_X, -1.2, PLC_Z);
   cellGroup.add(plcGroup);
 
   const cabinetMat = new THREE.MeshPhysicalMaterial({
     color: 0x242c36,
-    metalness: 0.55,
-    roughness: 0.38,
+    metalness: 0.58,
+    roughness: 0.36,
     bumpMap: powder.bumpMap,
     bumpScale: 0.005,
     clearcoat: 0.35,
+  });
+  const cabinetInteriorMat = new THREE.MeshStandardMaterial({
+    color: 0x0d1117,
+    metalness: 0.45,
+    roughness: 0.65,
   });
   const plinthMat = new THREE.MeshStandardMaterial({
     color: 0x10141a,
@@ -380,96 +393,601 @@ function init() {
     metalness: 0.95,
     roughness: 0.18,
   });
+  const ipcChassisMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1b222c,
+    metalness: 0.82,
+    roughness: 0.30,
+    roughnessMap: anodized.roughnessMap,
+    bumpMap: anodized.bumpMap,
+    bumpScale: 0.006,
+    clearcoat: 0.28,
+  });
+  const ipcFaceMat = new THREE.MeshPhysicalMaterial({
+    color: 0x364150,
+    metalness: 0.88,
+    roughness: 0.24,
+    roughnessMap: brushed.roughnessMap,
+    bumpMap: brushed.bumpMap,
+    bumpScale: 0.005,
+  });
 
   // Heavy industrial floor plinth
-  const plcPlinth = new THREE.Mesh(new RoundedBoxGeometry(0.88, 0.14, 0.68, 2, 0.015), plinthMat);
+  const plcPlinth = new THREE.Mesh(new RoundedBoxGeometry(0.98, 0.14, 0.72, 2, 0.015), plinthMat);
   plcPlinth.position.y = 0.07;
+  plcPlinth.castShadow = true;
+  plcPlinth.receiveShadow = true;
   plcGroup.add(plcPlinth);
 
-  // Main powder-coated steel cabinet enclosure + recessed front door panel
-  const plcCabinet = new THREE.Mesh(new RoundedBoxGeometry(0.86, 1.44, 0.64, 4, 0.03), cabinetMat);
-  plcCabinet.position.y = 0.86;
-  plcCabinet.castShadow = true;
-  plcCabinet.receiveShadow = true;
-  plcGroup.add(plcCabinet);
+  // Hollow Rittal-style steel cabinet shell (y: 0.14 → 1.62, W: 0.94, D: 0.68)
+  const CAB_W = 0.94;
+  const CAB_H = 1.48;
+  const CAB_D = 0.68;
+  const CAB_Y0 = 0.14;
+  const CAB_CY = CAB_Y0 + CAB_H / 2;
+  const WALL_T = 0.045;
 
-  const doorPanel = new THREE.Mesh(new RoundedBoxGeometry(0.78, 1.32, 0.03, 3, 0.01), cabinetMat);
-  doorPanel.position.set(0, 0.86, 0.32);
-  plcGroup.add(doorPanel);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(CAB_W, CAB_H, WALL_T), cabinetMat);
+  backWall.position.set(0, CAB_CY, -CAB_D / 2 + WALL_T / 2);
+  backWall.castShadow = true;
+  plcGroup.add(backWall);
 
-  // Chrome quarter-turn cabinet lock latch
-  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.16, 0.04, 2, 0.01), chromeMat);
-  latch.position.set(0.32, 0.86, 0.35);
-  plcGroup.add(latch);
+  const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(CAB_W - 0.1, CAB_H - 0.1), cabinetInteriorMat);
+  innerBack.position.set(0, CAB_CY, -CAB_D / 2 + WALL_T + 0.004);
+  plcGroup.add(innerBack);
 
-  // Illuminated Industrial HMI Touchscreen showing real-time UDP trigger telemetry
-  const hmiCv = document.createElement('canvas');
-  hmiCv.width = 256;
-  hmiCv.height = 160;
-  const hCtx = hmiCv.getContext('2d');
-  hCtx.fillStyle = '#071018';
-  hCtx.fillRect(0, 0, 256, 160);
-  hCtx.strokeStyle = ACCENT_HEX;
-  hCtx.lineWidth = 4;
-  hCtx.strokeRect(6, 6, 244, 148);
-  hCtx.fillStyle = ACCENT_HEX;
-  hCtx.font = '700 18px "JetBrains Mono", monospace';
-  hCtx.fillText('PLC · ISICOM UDP', 18, 34);
-  hCtx.fillStyle = '#34d399';
-  hCtx.font = '600 15px "JetBrains Mono", monospace';
-  hCtx.fillText('LINK: OK   78 µs', 18, 64);
-  hCtx.fillStyle = '#38bdf8';
-  hCtx.fillText('TX: 70 B · 100%', 18, 90);
-  // Pulse waveform graph
-  hCtx.strokeStyle = ACCENT_HEX;
-  hCtx.lineWidth = 3;
-  hCtx.beginPath();
-  hCtx.moveTo(18, 132);
-  for (let x = 18; x < 238; x += 14) {
-    const spike = (x / 14) % 4 === 0 ? 104 : 132;
-    hCtx.lineTo(x, spike);
+  for (const sx of [-1, 1]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(WALL_T, CAB_H, CAB_D), cabinetMat);
+    sideWall.position.set(sx * (CAB_W / 2 - WALL_T / 2), CAB_CY, 0);
+    sideWall.castShadow = true;
+    sideWall.receiveShadow = true;
+    plcGroup.add(sideWall);
+
+    // 19-inch vertical steel rack rail inside front corners
+    const rackRail = new THREE.Mesh(new THREE.BoxGeometry(0.032, CAB_H - 0.12, 0.025), chromeMat);
+    rackRail.position.set(sx * (CAB_W / 2 - WALL_T - 0.02), CAB_CY, 0.24);
+    plcGroup.add(rackRail);
   }
-  hCtx.stroke();
-  const hmiTex = new THREE.CanvasTexture(hmiCv);
-  hmiTex.colorSpace = THREE.SRGBColorSpace;
-  const hmiScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.46, 0.30),
-    new THREE.MeshStandardMaterial({
-      map: hmiTex,
-      emissiveMap: hmiTex,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.75,
-      roughness: 0.12,
-    })
+
+  const cabBottom = new THREE.Mesh(new THREE.BoxGeometry(CAB_W, WALL_T, CAB_D), cabinetMat);
+  cabBottom.position.set(0, CAB_Y0 + WALL_T / 2, 0);
+  plcGroup.add(cabBottom);
+
+  const cabRoof = new THREE.Mesh(new RoundedBoxGeometry(CAB_W + 0.02, 0.055, CAB_D + 0.02, 2, 0.01), cabinetMat);
+  cabRoof.position.set(0, CAB_Y0 + CAB_H + 0.01, 0);
+  cabRoof.castShadow = true;
+  cabRoof.receiveShadow = true;
+  plcGroup.add(cabRoof);
+
+  // Subtle interior cabinet LED strip lighting so the 2 big CPUs gleam through the glass door
+  const cabInteriorLight = new THREE.PointLight(0xd8f5e3, 2.2, 2.6, 1.5);
+  cabInteriorLight.position.set(0, CAB_Y0 + CAB_H - 0.12, 0.16);
+  plcGroup.add(cabInteriorLight);
+
+  const interiorLedBar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.02, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0xe6fff0 })
   );
-  hmiScreen.position.set(-0.04, 1.15, 0.342);
-  plcGroup.add(hmiScreen);
+  interiorLedBar.position.set(0, CAB_Y0 + CAB_H - 0.035, 0.22);
+  plcGroup.add(interiorLedBar);
 
-  // Lower cooling ventilation louvers
-  for (let i = 0; i < 6; i++) {
-    const louver = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.018, 0.02), plinthMat);
-    louver.position.set(-0.04, 0.36 + i * 0.055, 0.34);
-    plcGroup.add(louver);
+  // Helper: Big Industrial Rack-Mount CPU / IPC Tower inside the Automate
+  const cpuActivityLeds = [];
+  function buildIndustrialCpuUnit(yPos, tagLabel, accentCol) {
+    const unit = new THREE.Group();
+    unit.position.set(0, yPos, -0.02);
+
+    // Steel support shelf
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(CAB_W - 0.11, 0.022, CAB_D - 0.14), plinthMat);
+    shelf.position.set(0, -0.245, 0);
+    unit.add(shelf);
+
+    // Main chunky 4U industrial CPU chassis (0.74 × 0.44 × 0.50)
+    const body = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.44, 0.50, 3, 0.018), ipcChassisMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    unit.add(body);
+
+    // Brushed aluminum front rack bezel
+    const face = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.42, 0.035, 2, 0.01), ipcFaceMat);
+    face.position.set(0, 0, 0.25);
+    unit.add(face);
+
+    // Dual machined industrial cooling heatsink fin blocks + circular intake fans on left half
+    for (let f = 0; f < 2; f++) {
+      const fx = -0.22 + f * 0.21;
+      const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.011, 10, 24), plinthMat);
+      fanRing.position.set(fx, -0.02, 0.272);
+      unit.add(fanRing);
+
+      const fanCore = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.012, 20), cabinetInteriorMat);
+      fanCore.rotation.x = Math.PI / 2;
+      fanCore.position.set(fx, -0.02, 0.268);
+      unit.add(fanCore);
+
+      const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.018, 12), chromeMat);
+      fanHub.rotation.x = Math.PI / 2;
+      fanHub.position.set(fx, -0.02, 0.274);
+      unit.add(fanHub);
+    }
+
+    // Heatsink cooling ribs along top front strip
+    for (let r = 0; r < 11; r++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.022), plinthMat);
+      fin.position.set(-0.30 + r * 0.036, 0.14, 0.272);
+      unit.add(fin);
+    }
+
+    // Hot-swap SSD bays & status LEDs on right side
+    for (let b = 0; b < 3; b++) {
+      const bay = new THREE.Mesh(new RoundedBoxGeometry(0.20, 0.068, 0.024, 2, 0.005), plinthMat);
+      bay.position.set(0.21, 0.09 - b * 0.09, 0.27);
+      unit.add(bay);
+
+      const ledMat = new THREE.MeshBasicMaterial({
+        color: b === 0 ? accentCol : b === 1 ? EMERALD : CYAN,
+      });
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), ledMat);
+      led.position.set(0.285, 0.09 - b * 0.09, 0.285);
+      unit.add(led);
+      cpuActivityLeds.push({ mat: ledMat, phase: yPos * 3 + b * 2.1 });
+    }
+
+    // Crisp silkscreen badge on front bezel (CPU-01 / CPU-02)
+    const tagCv = document.createElement('canvas');
+    tagCv.width = 256;
+    tagCv.height = 64;
+    const tCtx = tagCv.getContext('2d');
+    tCtx.fillStyle = '#0c1118';
+    tCtx.fillRect(0, 0, 256, 64);
+    tCtx.strokeStyle = ACCENT_HEX;
+    tCtx.lineWidth = 3;
+    tCtx.strokeRect(3, 3, 250, 58);
+    tCtx.fillStyle = '#f2f4f7';
+    tCtx.font = '700 24px "JetBrains Mono", monospace';
+    tCtx.textAlign = 'center';
+    tCtx.textBaseline = 'middle';
+    tCtx.fillText(tagLabel, 128, 33);
+    const tagTex = new THREE.CanvasTexture(tagCv);
+    tagTex.colorSpace = THREE.SRGBColorSpace;
+    const tagPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.22, 0.055),
+      new THREE.MeshBasicMaterial({ map: tagTex })
+    );
+    tagPlane.position.set(0.21, -0.155, 0.274);
+    unit.add(tagPlane);
+
+    // Brushed steel rack grab handles on left & right ears
+    for (const hx of [-0.365, 0.365]) {
+      const handle = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.22, 0.045, 2, 0.008), chromeMat);
+      handle.position.set(hx, 0, 0.285);
+      unit.add(handle);
+    }
+
+    plcGroup.add(unit);
+    return unit;
   }
 
-  // Industrial Andon Stack Light Tower on cabinet roof
-  const towerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.24, 14), chromeMat);
-  towerPole.position.set(-0.24, 1.68, 0);
+  // 2 Big Industrial CPUs stacked clearly inside the transparent cabinet
+  buildIndustrialCpuUnit(1.22, 'CPU-01 · EDGE AI', ACCENT);
+  buildIndustrialCpuUnit(0.56, 'CPU-02 · PLC IO', CYAN);
+
+  // Interconnect patch cables between CPU-01 and CPU-02 inside the cabinet
+  for (const cx of [-0.33, 0.33]) {
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 1.12, 0.25),
+      new THREE.Vector3(cx * 1.06, 0.89, 0.29),
+      new THREE.Vector3(cx, 0.66, 0.25),
+    ]);
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(cableCurve, 16, 0.011, 8, false),
+      new THREE.MeshStandardMaterial({ color: cx < 0 ? 0x22c55e : 0x38bdf8, roughness: 0.45 })
+    );
+    plcGroup.add(cable);
+  }
+
+  // Transparent Tempered-Glass Front Door with Steel Frame, Hinges & Chrome Latch
+  const doorGroup = new THREE.Group();
+  doorGroup.position.set(0, CAB_CY, CAB_D / 2 + 0.012);
+  plcGroup.add(doorGroup);
+
+  const FRAME_W = 0.062;
+  const DOOR_W = CAB_W - 0.02;
+  const DOOR_H = CAB_H - 0.02;
+
+  const topRail = new THREE.Mesh(new RoundedBoxGeometry(DOOR_W, FRAME_W, 0.028, 2, 0.006), cabinetMat);
+  topRail.position.y = DOOR_H / 2 - FRAME_W / 2;
+  doorGroup.add(topRail);
+
+  const botRail = new THREE.Mesh(new RoundedBoxGeometry(DOOR_W, FRAME_W, 0.028, 2, 0.006), cabinetMat);
+  botRail.position.y = -DOOR_H / 2 + FRAME_W / 2;
+  doorGroup.add(botRail);
+
+  for (const sx of [-1, 1]) {
+    const vRail = new THREE.Mesh(new RoundedBoxGeometry(FRAME_W, DOOR_H - FRAME_W * 2, 0.028, 2, 0.006), cabinetMat);
+    vRail.position.x = sx * (DOOR_W / 2 - FRAME_W / 2);
+    doorGroup.add(vRail);
+  }
+
+  // Clear tempered glass pane revealing the 2 big CPUs inside
+  const glassDoorMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcbe8ff,
+    metalness: 0.08,
+    roughness: 0.05,
+    envMapIntensity: 2.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+  const glassPane = new THREE.Mesh(
+    new THREE.PlaneGeometry(DOOR_W - FRAME_W * 2 + 0.01, DOOR_H - FRAME_W * 2 + 0.01),
+    glassDoorMat
+  );
+  glassPane.position.z = 0.004;
+  doorGroup.add(glassPane);
+
+  // Subtle specular glass border outline
+  doorGroup.add(
+    new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(DOOR_W - FRAME_W * 2, DOOR_H - FRAME_W * 2)),
+      new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 })
+    )
+  );
+
+  // Left door hinges + right chrome quarter-turn lock handle
+  for (const hy of [-0.46, 0.46]) {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.08, 12), chromeMat);
+    hinge.position.set(-DOOR_W / 2, hy, 0.016);
+    doorGroup.add(hinge);
+  }
+  const latch = new THREE.Mesh(new RoundedBoxGeometry(0.036, 0.16, 0.038, 2, 0.008), chromeMat);
+  latch.position.set(DOOR_W / 2 - 0.028, 0.02, 0.024);
+  doorGroup.add(latch);
+
+  /* ----------------------------------------------------------
+     MONITOR ON TOP OF THE AUTOMATE (Live visionAI Interface)
+     Chapter 1 ("01 · Segmenter") smoothly zooms straight into it!
+     ---------------------------------------------------------- */
+  const MON_LOCAL_Y = 2.18; // World Y = -1.2 + 2.18 = 0.98
+  const MON_LOCAL_Z = 0.06; // World Z = 0.25 + 0.06 = 0.31
+  const MON_W = 1.24;
+  const MON_H = 0.76;
+
+  const monitorGroup = new THREE.Group();
+  monitorGroup.position.set(0, MON_LOCAL_Y, MON_LOCAL_Z);
+  plcGroup.add(monitorGroup);
+
+  // Heavy-duty industrial VESA pedestal riser bolted to cabinet roof
+  const vesaBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 24), plinthMat);
+  vesaBase.position.set(0, -(MON_LOCAL_Y - (CAB_Y0 + CAB_H + 0.04)), -0.05);
+  monitorGroup.add(vesaBase);
+
+  const vesaColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.42, 20), chromeMat);
+  vesaColumn.position.set(0, -0.34, -0.05);
+  vesaColumn.castShadow = true;
+  monitorGroup.add(vesaColumn);
+
+  // Rugged industrial monitor casing + bezel
+  const monBody = new THREE.Mesh(new RoundedBoxGeometry(MON_W + 0.08, MON_H + 0.08, 0.068, 3, 0.018), ipcChassisMat);
+  monBody.castShadow = true;
+  monBody.receiveShadow = true;
+  monitorGroup.add(monBody);
+
+  const monBezelFrame = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(MON_W + 0.02, MON_H + 0.02, 0.072)),
+    new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.45 })
+  );
+  monitorGroup.add(monBezelFrame);
+
+  // Power LED on bottom-right monitor bezel
+  const monPowerLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.011, 10, 10),
+    new THREE.MeshBasicMaterial({ color: EMERALD })
+  );
+  monPowerLed.position.set(MON_W / 2 - 0.04, -MON_H / 2 - 0.015, 0.036);
+  monitorGroup.add(monPowerLed);
+
+  // High-resolution live-animated CanvasTexture for the visionAI interface
+  const monCv = document.createElement('canvas');
+  monCv.width = 1024;
+  monCv.height = 628;
+  const mCtx = monCv.getContext('2d');
+  const monTex = new THREE.CanvasTexture(monCv);
+  monTex.colorSpace = THREE.SRGBColorSpace;
+  monTex.anisotropy = 4;
+
+  const monScreenMat = new THREE.MeshStandardMaterial({
+    map: monTex,
+    emissiveMap: monTex,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.92,
+    roughness: 0.14,
+    metalness: 0.05,
+  });
+  const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(MON_W, MON_H), monScreenMat);
+  monScreen.position.z = 0.036;
+  monitorGroup.add(monScreen);
+
+  let flashTime = -10;
+  let lastCrossingCls = 'carton';
+  let lastMonDraw = -10;
+
+  function redrawMonitor(tNow) {
+    const W = monCv.width;
+    const H = monCv.height;
+
+    // App background
+    mCtx.fillStyle = '#070a0f';
+    mCtx.fillRect(0, 0, W, H);
+
+    // Top Header Bar
+    mCtx.fillStyle = '#0e131b';
+    mCtx.fillRect(0, 0, W, 56);
+    mCtx.fillStyle = 'rgba(255,255,255,0.08)';
+    mCtx.fillRect(0, 55, W, 2);
+
+    // Brand dot + title
+    mCtx.fillStyle = ACCENT_HEX;
+    mCtx.beginPath();
+    mCtx.arc(28, 28, 7, 0, Math.PI * 2);
+    mCtx.fill();
+
+    mCtx.fillStyle = '#f2f4f7';
+    mCtx.font = '700 22px "JetBrains Mono", monospace';
+    mCtx.textAlign = 'left';
+    mCtx.textBaseline = 'middle';
+    mCtx.fillText('ISITEC visionAI', 46, 29);
+
+    // LIVE pill
+    mCtx.fillStyle = 'rgba(163, 230, 53, 0.16)';
+    mCtx.strokeStyle = 'rgba(163, 230, 53, 0.65)';
+    mCtx.lineWidth = 2;
+    mCtx.beginPath();
+    mCtx.roundRect(272, 13, 98, 30, 15);
+    mCtx.fill();
+    mCtx.stroke();
+    mCtx.fillStyle = ACCENT_HEX;
+    mCtx.font = '700 15px "JetBrains Mono", monospace';
+    mCtx.fillText('● LIVE', 292, 29);
+
+    // Hardware pill on top-right
+    mCtx.fillStyle = '#98a2ae';
+    mCtx.font = '600 15px "JetBrains Mono", monospace';
+    mCtx.textAlign = 'right';
+    mCtx.fillText('OpenVINO · CPU EDGE · 320px', W - 24, 29);
+    mCtx.textAlign = 'left';
+
+    // ---- LEFT VIEWPORT: Live Top-Down Conveyor Camera Feed ----
+    const vx = 20;
+    const vy = 74;
+    const vw = 670;
+    const vh = 534;
+
+    mCtx.save();
+    mCtx.beginPath();
+    mCtx.roundRect(vx, vy, vw, vh, 14);
+    mCtx.clip();
+
+    // Dark industrial floor edges outside belt
+    mCtx.fillStyle = '#0c1016';
+    mCtx.fillRect(vx, vy, vw, vh);
+
+    // Belt rails + scrolling ribbed conveyor surface
+    const beltX = vx + 96;
+    const beltW = vw - 192;
+    mCtx.fillStyle = '#171c24';
+    mCtx.fillRect(beltX, vy, beltW, vh);
+
+    // Side rails (rust-orange steel matching 3D conveyor)
+    mCtx.fillStyle = '#7c3420';
+    mCtx.fillRect(beltX - 18, vy, 18, vh);
+    mCtx.fillRect(beltX + beltW, vy, 18, vh);
+
+    // Scrolling horizontal belt ribs synced with belt motion
+    const ribOffset = ((tNow * 86) % 44);
+    mCtx.fillStyle = 'rgba(255,255,255,0.04)';
+    for (let ry = vy - 44 + ribOffset; ry < vy + vh + 44; ry += 44) {
+      mCtx.fillRect(beltX, ry, beltW, 4);
+    }
+
+    // ROI rectangle outline
+    mCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    mCtx.lineWidth = 2;
+    mCtx.setLineDash([8, 6]);
+    mCtx.strokeRect(beltX + 12, vy + 18, beltW - 24, vh - 36);
+    mCtx.setLineDash([]);
+
+    // Trigger line at 0.71 of viewport height
+    const lineY = vy + Math.round(vh * 0.71);
+    const flashBoost = Math.max(0, 1 - (tNow - flashTime) * 3.0);
+    mCtx.strokeStyle = flashBoost > 0.05 ? '#ffffff' : ACCENT_HEX;
+    mCtx.lineWidth = flashBoost > 0.05 ? 5 : 3;
+    mCtx.beginPath();
+    mCtx.moveTo(beltX + 6, lineY);
+    mCtx.lineTo(beltX + beltW - 6, lineY);
+    mCtx.stroke();
+
+    mCtx.fillStyle = ACCENT_HEX;
+    mCtx.font = '700 13px "JetBrains Mono", monospace';
+    mCtx.fillText('LIGNE 0.71', beltX + beltW - 96, lineY - 10);
+
+    // Draw each live parcel synced with 3D conveyor curZ ∈ [-BELT_LEN/2, +BELT_LEN/2]
+    parcels.forEach((pItem, idx) => {
+      const normY = (pItem.curZ + BELT_LEN / 2) / BELT_LEN; // 0 (top) → 1 (bottom)
+      const py = vy - 50 + normY * (vh + 100);
+      const pw = pItem.cls === 'carton' ? 196 : 182;
+      const ph = pItem.cls === 'carton' ? 142 : 118;
+      const px = beltX + beltW / 2 - pw / 2 + (idx === 1 ? 26 : idx === 2 ? -24 : 0);
+
+      // Physical parcel graphic
+      if (pItem.cls === 'carton') {
+        mCtx.fillStyle = '#a5794b';
+        mCtx.beginPath();
+        mCtx.roundRect(px, py - ph / 2, pw, ph, 6);
+        mCtx.fill();
+        // Packing tape strip & shipping label
+        mCtx.fillStyle = 'rgba(225, 198, 155, 0.55)';
+        mCtx.fillRect(px + pw / 2 - 14, py - ph / 2, 28, ph);
+        mCtx.fillStyle = '#ece9e1';
+        mCtx.fillRect(px + 18, py - ph / 2 + 16, 52, 34);
+      } else {
+        // Glossy polybag silhouette
+        mCtx.fillStyle = '#252d3a';
+        mCtx.beginPath();
+        mCtx.roundRect(px, py - ph / 2, pw, ph, 24);
+        mCtx.fill();
+        // Subtle specular sheen + white shipping label
+        mCtx.fillStyle = 'rgba(255,255,255,0.09)';
+        mCtx.beginPath();
+        mCtx.ellipse(px + pw * 0.62, py - 12, 42, 16, -0.35, 0, Math.PI * 2);
+        mCtx.fill();
+        mCtx.fillStyle = '#e5e7eb';
+        mCtx.fillRect(px + 26, py - 14, 48, 30);
+      }
+
+      // Instance segmentation mask overlay
+      const maskCol = pItem.cls === 'carton' ? 'rgba(163, 230, 53, 0.24)' : 'rgba(52, 211, 153, 0.26)';
+      const strokeCol = pItem.cls === 'carton' ? ACCENT_HEX : '#34d399';
+      mCtx.fillStyle = maskCol;
+      mCtx.beginPath();
+      mCtx.roundRect(px - 4, py - ph / 2 - 4, pw + 8, ph + 8, pItem.cls === 'carton' ? 8 : 26);
+      mCtx.fill();
+
+      // Bounding box
+      mCtx.strokeStyle = strokeCol;
+      mCtx.lineWidth = 3;
+      mCtx.strokeRect(px - 6, py - ph / 2 - 6, pw + 12, ph + 12);
+
+      // Leading-edge anchor dot at bottom center
+      mCtx.fillStyle = '#ffffff';
+      mCtx.beginPath();
+      mCtx.arc(px + pw / 2, py + ph / 2 + 6, 5, 0, Math.PI * 2);
+      mCtx.fill();
+
+      // Clean class + accuracy % pill (no FPS!)
+      mCtx.font = '700 17px "JetBrains Mono", monospace';
+      const tw = mCtx.measureText(pItem.labelText).width + 20;
+      mCtx.fillStyle = strokeCol;
+      mCtx.beginPath();
+      mCtx.roundRect(px - 6, py - ph / 2 - 36, tw, 28, 6);
+      mCtx.fill();
+      mCtx.fillStyle = '#07110a';
+      mCtx.fillText(pItem.labelText, px + 4, py - ph / 2 - 21);
+    });
+
+    // Subtle viewport corner label
+    mCtx.fillStyle = 'rgba(7, 10, 15, 0.78)';
+    mCtx.beginPath();
+    mCtx.roundRect(vx + 12, vy + 12, 184, 28, 6);
+    mCtx.fill();
+    mCtx.fillStyle = '#cbd5e1';
+    mCtx.font = '600 13px "JetBrains Mono", monospace';
+    mCtx.fillText('CAM-01 · CONVOYEUR', vx + 22, vy + 27);
+
+    mCtx.restore();
+
+    // Viewport crisp border
+    mCtx.strokeStyle = 'rgba(255,255,255,0.12)';
+    mCtx.lineWidth = 2;
+    mCtx.beginPath();
+    mCtx.roundRect(vx, vy, vw, vh, 14);
+    mCtx.stroke();
+
+    // ---- RIGHT SIDEBAR: Counters, Model Accuracy & PLC Trigger Status ----
+    const sx = 708;
+    const sw = W - sx - 20;
+
+    function drawCard(cy, ch, title, value, valColor, sub) {
+      mCtx.fillStyle = '#0e141d';
+      mCtx.strokeStyle = 'rgba(255,255,255,0.10)';
+      mCtx.lineWidth = 2;
+      mCtx.beginPath();
+      mCtx.roundRect(sx, cy, sw, ch, 12);
+      mCtx.fill();
+      mCtx.stroke();
+
+      mCtx.fillStyle = '#94a3b8';
+      mCtx.font = '600 13px "JetBrains Mono", monospace';
+      mCtx.fillText(title, sx + 16, cy + 24);
+
+      mCtx.fillStyle = valColor;
+      mCtx.font = '700 36px "JetBrains Mono", monospace';
+      mCtx.fillText(value, sx + 16, cy + 68);
+
+      if (sub) {
+        mCtx.fillStyle = '#64748b';
+        mCtx.font = '500 13px "JetBrains Mono", monospace';
+        mCtx.fillText(sub, sx + 16, cy + ch - 18);
+      }
+    }
+
+    drawCard(vy, 118, 'CARTONS', String(counterState.carton), ACCENT_HEX, 'classe 0 · rigide');
+    drawCard(vy + 132, 118, 'POLYBAGS', String(counterState.polybag), '#34d399', 'classe 1 · souple');
+    drawCard(vy + 264, 118, 'PRÉCISION MODÈLE', '95.0%', '#f2f4f7', 'mAP@0.5 · YOLO26-seg');
+
+    // Bottom PLC link & last event card
+    const py4 = vy + 396;
+    const ph4 = 138;
+    mCtx.fillStyle = '#0e141d';
+    mCtx.strokeStyle = flashBoost > 0.05 ? ACCENT_HEX : 'rgba(163, 230, 53, 0.35)';
+    mCtx.lineWidth = 2;
+    mCtx.beginPath();
+    mCtx.roundRect(sx, py4, sw, ph4, 12);
+    mCtx.fill();
+    mCtx.stroke();
+
+    mCtx.fillStyle = '#94a3b8';
+    mCtx.font = '600 13px "JetBrains Mono", monospace';
+    mCtx.fillText('AUTOMATE · ISICOM', sx + 16, py4 + 24);
+
+    mCtx.fillStyle = ACCENT_HEX;
+    mCtx.font = '700 21px "JetBrains Mono", monospace';
+    mCtx.fillText('LAST: ' + lastCrossingCls.toUpperCase(), sx + 16, py4 + 62);
+
+    mCtx.fillStyle = '#34d399';
+    mCtx.font = '600 14px "JetBrains Mono", monospace';
+    mCtx.fillText('● UDP LINK OK · 78 µs', sx + 16, py4 + 94);
+
+    mCtx.fillStyle = '#94a3b8';
+    mCtx.font = '500 13px "JetBrains Mono", monospace';
+    mCtx.fillText('2× IPC CPU · ACTIFS', sx + 16, py4 + 120);
+
+    monTex.needsUpdate = true;
+  }
+  redrawMonitor(0);
+
+  // Armored Overhead Cable Conduit linking Gantry Camera → Automate Roof
+  const gantryCableCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(CONV_X + BELT_W / 2 + 0.13, BELT_Y + 1.46, -0.35),
+    new THREE.Vector3((CONV_X + PLC_X) / 2, 1.35, -0.10),
+    new THREE.Vector3(PLC_X - 0.32, 0.44, PLC_Z - 0.15),
+  ]);
+  const gantryCable = new THREE.Mesh(
+    new THREE.TubeGeometry(gantryCableCurve, 24, 0.022, 10, false),
+    plinthMat
+  );
+  gantryCable.castShadow = true;
+  cellGroup.add(gantryCable);
+
+  // Industrial Andon Stack Light Tower on back-right roof corner (clears monitor)
+  const towerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.24, 14), chromeMat);
+  towerPole.position.set(0.38, 1.74, -0.22);
   plcGroup.add(towerPole);
 
   const plcLedMat = new THREE.MeshStandardMaterial({
     color: ACCENT,
     emissive: ACCENT,
-    emissiveIntensity: 1.5,
+    emissiveIntensity: 1.4,
     transparent: true,
-    opacity: 0,
+    opacity: 0.9,
     roughness: 0.15,
   });
-  const plcLed = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 20), plcLedMat);
-  plcLed.position.set(-0.24, 1.84, 0);
+  const plcLed = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.11, 20), plcLedMat);
+  plcLed.position.set(0.38, 1.90, -0.22);
   plcGroup.add(plcLed);
 
-  const plcShadow = buildContactShadow(1.25, 1.05, 0.76);
+  const plcShadow = buildContactShadow(1.32, 1.08, 0.78);
   plcShadow.position.y = 0.006;
   plcGroup.add(plcShadow);
 
@@ -477,20 +995,20 @@ function init() {
     ['PLC · UDP 78 µs'],
     { scale: 0.2 }
   );
-  plcHud.position.set(0, 2.08, 0);
+  plcHud.position.set(0, 2.78, 0);
   plcGroup.add(plcHud);
 
   const { sprite: winHud, mat: winHudMat } = makeTextSprite(
     ['FENÊTRE 600–1100 ms'],
     { scale: 0.17, color: MIST_HEX }
   );
-  winHud.position.set(-0.3, 0.35, 0.65);
+  winHud.position.set(-0.32, 0.30, 0.65);
   plcGroup.add(winHud);
 
   const udpCurve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(CONV_X, BELT_Y + 0.15, TRIGGER_Z),
     new THREE.Vector3(STAGE_X + 0.15, 0.65, 0.6),
-    new THREE.Vector3(STAGE_X + 0.85, 0.12, 0.35)
+    new THREE.Vector3(PLC_X, 0.12, PLC_Z)
   );
   const udpPulses = [];
   const udpSphereGeo = new THREE.SphereGeometry(0.06, 14, 14);
@@ -608,15 +1126,60 @@ function init() {
   cpuGroup.add(int8Badge);
 
   /* ==========================================================
-     CAMERA RIG — Exact keyframes preserved
+     CAMERA RIG — Smooth zoom from full line (Ch 0) into Monitor (Ch 1)
      ========================================================== */
+  const MON_WORLD_X = PLC_X;
+  const MON_WORLD_Y = -1.2 + MON_LOCAL_Y;
+  const MON_WORLD_Z = PLC_Z + MON_LOCAL_Z;
+
   const CAMERA_KEYS = [
-    { at: 0.00, pos: new THREE.Vector3(0, 2.15, 7.9), look: new THREE.Vector3(0, -0.25, 0) },
-    { at: 0.25, pos: new THREE.Vector3(0, 1.85, 7.0), look: new THREE.Vector3(0, -0.35, 0) },
-    { at: 0.46, pos: new THREE.Vector3(0, 0.9, 6.8), look: new THREE.Vector3(0, -0.05, 0) },
-    { at: 0.66, pos: new THREE.Vector3(0, 2.0, 6.8), look: new THREE.Vector3(0, -0.30, 0.35) },
-    { at: 0.92, pos: new THREE.Vector3(0, 1.75, 7.4), look: new THREE.Vector3(0, -0.25, 0.2) },
-    { at: 1.00, pos: new THREE.Vector3(0, 1.85, 7.6), look: new THREE.Vector3(0, -0.25, 0.2) },
+    // Ch 0: Full conveyor + gantry camera + parcels + automate (2 CPUs + top monitor)
+    {
+      at: 0.00,
+      posD: new THREE.Vector3(0.45, 1.75, 7.6),
+      lookD: new THREE.Vector3(0.45, 0.02, 0.12),
+      posM: new THREE.Vector3(-1.62, 1.75, 8.8),
+      lookM: new THREE.Vector3(-1.62, -0.15, 0.12),
+    },
+    // Ch 1: Zoom directly into the automate's live visionAI monitor
+    {
+      at: 0.25,
+      posD: new THREE.Vector3(MON_WORLD_X + 0.56, MON_WORLD_Y, MON_WORLD_Z + 1.98),
+      lookD: new THREE.Vector3(MON_WORLD_X + 0.56, MON_WORLD_Y - 0.02, MON_WORLD_Z),
+      posM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.14, MON_WORLD_Z + 2.75),
+      lookM: new THREE.Vector3(MON_WORLD_X, MON_WORLD_Y - 0.18, MON_WORLD_Z),
+    },
+    // Ch 2: Compression — Neural Network + OpenVINO INT8 CPU
+    {
+      at: 0.46,
+      posD: new THREE.Vector3(0.6, 0.9, 6.8),
+      lookD: new THREE.Vector3(0.6, -0.05, 0),
+      posM: new THREE.Vector3(STAGE_X, 0.9, 6.8),
+      lookM: new THREE.Vector3(STAGE_X, -0.05, 0),
+    },
+    // Ch 3: Counting — 0.71 trigger line + live counter
+    {
+      at: 0.66,
+      posD: new THREE.Vector3(0.55, 1.95, 6.8),
+      lookD: new THREE.Vector3(0.55, -0.25, 0.35),
+      posM: new THREE.Vector3(STAGE_X, 1.95, 7.6),
+      lookM: new THREE.Vector3(STAGE_X, -0.30, 0.35),
+    },
+    // Ch 4: Triggering — UDP pulses from line into automate
+    {
+      at: 0.92,
+      posD: new THREE.Vector3(0.45, 1.65, 7.3),
+      lookD: new THREE.Vector3(0.45, -0.08, 0.22),
+      posM: new THREE.Vector3(-1.62, 1.65, 8.4),
+      lookM: new THREE.Vector3(-1.62, -0.18, 0.22),
+    },
+    {
+      at: 1.00,
+      posD: new THREE.Vector3(0.45, 1.75, 7.5),
+      lookD: new THREE.Vector3(0.45, -0.08, 0.22),
+      posM: new THREE.Vector3(-1.62, 1.75, 8.6),
+      lookM: new THREE.Vector3(-1.62, -0.18, 0.22),
+    },
   ];
   const _camLook = new THREE.Vector3();
   const mqSm = window.matchMedia('(min-width:640px)');
@@ -628,12 +1191,9 @@ function init() {
     const kA = CAMERA_KEYS[i];
     const kB = CAMERA_KEYS[i + 1];
     const t = smoothstep(kA.at, kB.at, p);
-    camera.position.lerpVectors(kA.pos, kB.pos, t);
-    _camLook.lerpVectors(kA.look, kB.look, t);
-
-    const camX = mqMd.matches ? 0.6 : STAGE_X;
-    camera.position.x = camX;
-    _camLook.x = camX;
+    const desk = mqMd.matches;
+    camera.position.lerpVectors(desk ? kA.posD : kA.posM, desk ? kB.posD : kB.posM, t);
+    _camLook.lerpVectors(desk ? kA.lookD : kA.lookM, desk ? kB.lookD : kB.lookM, t);
     camera.lookAt(_camLook);
   }
 
@@ -720,7 +1280,6 @@ function init() {
   /* ==========================================================
      UPDATE LOOP (Symmetric, 100% Reversible Scrub)
      ========================================================== */
-  let flashTime = -10;
   const _pt = new THREE.Vector3();
 
   function update(dt) {
@@ -766,31 +1325,44 @@ function init() {
       const beltSpeed = 0.95;
       conv.scrollBelt(dt, beltSpeed);
 
+      const kZoom = smoothstep(0.12, 0.22, p) * (1 - smoothstep(0.32, 0.36, p));
       const kLine = smoothstep(0.56, 0.62, p);
       const kPlc = smoothstep(0.78, 0.84, p);
 
       parcels.forEach((pItem) => {
         const curZ = ((pItem.baseZ + t * beltSpeed) % BELT_LEN) - BELT_LEN / 2;
+        pItem.curZ = curZ;
         pItem.group.position.z = curZ;
 
         const distCam = Math.abs(curZ - -0.35);
         const lock = smoothstep(2.4, 0.4, distCam) * 0.7 + 0.3;
         pItem.maskMat.opacity = 0.20 * lock * cellAlpha;
         pItem.boxMat.opacity = 0.95 * lock * cellAlpha;
-        pItem.labelMat.opacity = lock * cellAlpha;
+        pItem.labelMat.opacity = lock * cellAlpha * (1 - kZoom * 0.85);
 
         const past = curZ + pItem.halfLen >= TRIGGER_Z;
         if (past && !pItem.wasPast && curZ < TRIGGER_Z + 0.8) {
-          if (kLine > 0.3) {
-            counterState[pItem.cls] += 1;
-            redrawCounter();
-            flashTime = t;
-          }
+          counterState[pItem.cls] += 1;
+          lastCrossingCls = pItem.cls;
+          redrawCounter();
+          flashTime = t;
         }
         pItem.wasPast = past;
       });
 
-      zenithMat.opacity = cellAlpha;
+      // Live visionAI monitor screen (~20 Hz throttle)
+      if (t - lastMonDraw >= 0.05) {
+        redrawMonitor(t);
+        lastMonDraw = t;
+      }
+
+      // Subtle activity blink on the 2 industrial CPUs inside the glass cabinet
+      for (const led of cpuActivityLeds) {
+        const blink = 0.45 + 0.55 * Math.sin(t * 7.5 + led.phase);
+        led.mat.color.setHex(blink > 0.3 ? (led.phase % 2 > 1 ? ACCENT : CYAN) : 0x1e293b);
+      }
+
+      zenithMat.opacity = cellAlpha * (1 - kZoom * 0.95);
 
       // Chapter 3: Trigger line at 0.71 & live counter
       triggerLineMat.opacity = kLine * (0.75 + 0.25 * Math.sin(t * 4.0)) * cellAlpha;
@@ -799,12 +1371,12 @@ function init() {
       const sinceFlash = t - flashTime;
       flashPadMat.opacity = kLine * Math.max(0, 1 - sinceFlash * 2.5) * 0.85 * cellAlpha;
 
-      // Chapter 4: PLC Cabinet & UDP Pulses
-      plcGroup.visible = kPlc > 0.01;
-      if (plcGroup.visible) {
-        plcLedMat.opacity = kPlc * (0.65 + 0.35 * Math.sin(t * 5.0));
-        plcHudMat.opacity = kPlc;
-        winHudMat.opacity = kPlc;
+      // Automate cabinet is always present alongside the conveyor; UDP pulses & PLC HUD activate in Ch 4
+      plcGroup.visible = true;
+      plcLedMat.opacity = (0.55 + 0.45 * Math.sin(t * 4.5)) * cellAlpha;
+      plcHudMat.opacity = kPlc * cellAlpha;
+      winHudMat.opacity = kPlc * cellAlpha;
+      if (kPlc > 0.01) {
         for (const pu of udpPulses) {
           const u = (t * 0.55 + pu.off) % 1;
           udpCurve.getPoint(u, _pt);
